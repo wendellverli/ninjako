@@ -71,6 +71,7 @@ button.txt{background:none;border:0}
 #padK{right:var(--r);bottom:calc(var(--b) + clamp(58px,17vmin,76px) + 12px)}
 #padS{left:0;right:0;justify-content:center;gap:18px}#padS b{width:clamp(70px,22vmin,96px);font:400 34px/1 "Potta One",cursive}
 .touch #tools{bottom:auto;top:var(--t)}.touch.playing #tools{top:calc(var(--t) + 112px)}.touch.over #tools{display:none}
+@media(max-height:480px){.touch.playing #tools{top:var(--t);right:calc(var(--r) + 120px)}}
 .card{inset:clamp(12px,9vh,90px) auto auto 50%;transform:translateX(-50%);width:min(420px,100vw - 32px);padding:24px 20px 16px;background:#fff;border:3px solid var(--ink);border-radius:22px}
 .card p{margin:8px 0 16px}
 @media(max-width:480px){.go{font-size:16px!important;padding:6px 20px}}
