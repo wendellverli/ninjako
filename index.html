@@ -49,7 +49,7 @@ h1{font-size:clamp(52px,12vmin,92px)}h2{font-size:clamp(34px,7vmin,52px)}
 .soc{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:4px 20px;border:2.5px solid var(--ink);border-radius:26px;background:#fff;color:var(--ink);font:400 16px/1.2 "Potta One",cursive;text-decoration:none}
 .soc svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .duo{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}.duo .soc{min-height:54px;border-radius:30px}
-button.soc{cursor:pointer}
+button.soc{cursor:pointer}.daily{margin-top:10px;border-color:var(--red)}
 #shop{position:fixed;z-index:5;background:#fff;border:3px solid var(--ink);display:flex;flex-direction:column;inset:14px 14px 14px auto;width:min(560px,54vw);border-radius:22px;overflow:hidden}
 #shop header{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:3px solid var(--ink)}#shop h2{font-size:28px}#bagpts{flex:1;font:400 17px/1.2 "Potta One",cursive}
 #shelf{overflow-y:auto;overscroll-behavior:contain;padding:4px 16px 20px;touch-action:pan-y}
@@ -105,11 +105,13 @@ button.txt{background:none;border:0}
  <h1>Ninjako</h1>
  <p id="how"></p>
  <div class="duo"><button id="start" class="go">Start running</button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
+ <button class="soc daily">Daily challenge</button>
  <div class="row"></div>
 </div>
 <div id="over" class="panel card" hidden>
  <h2 id="ot"></h2><p id="os"></p><p id="rank" role="status" hidden></p>
  <div class="duo"><button id="again" class="go"></button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
+ <button class="soc daily">Daily challenge</button>
  <div class="row"></div>
  <button id="fresh" class="txt">Start over from level 1</button>
 </div>
@@ -169,7 +171,12 @@ const LEVELS=[
  {n:'First snow',sky:'#b5dcf0',far:'#d3ecf8',mid:'#97c9e2',prop:'#6aa5c6',ground:'#ffffff',sun:'#ffffff',p:'pine',w:'#ffffff'},
  {n:'Blossom road',sky:'#fbd0dd',far:'#f5b5ca',mid:'#ea98b5',prop:'#d17296',ground:'#fff0f4',sun:'#ffffff',p:'cherry',w:'#fff4f8'},
  {n:'Golden temple',sky:'#f7c843',far:'#efb72f',mid:'#e0a122',prop:'#b67814',ground:'#ffebae',sun:'#fff5d0',p:'lantern'}];
-const themeOf=n=>LEVELS[(n-1)%LEVELS.length];
+const themeOf=n=>LEVELS[(n-1+(daily?+daily:0))%LEVELS.length];
+/* ---------- daily challenge: one course per day (UTC), the same for everyone ----------
+   Each level of the day is one of 60 variants that were all proven beatable without skills. Powers and perks are off. */
+const DAY1=3,dayKey=(t=Date.now())=>new Date(t).toISOString().slice(0,10).replace(/-/g,'');
+const variant=n=>101+((+daily%1e4*31+floor(+daily/1e4)*7+n*17)*2654435761>>>0)%60;
+let daily='',mainRun=null;             // daily is the day being played, '' in the main game
 
 /* ---------- world ---------- */
 const ground=x=>40*sin(x/520)+14*sin(x/190+1.3);
@@ -185,6 +192,7 @@ function reset(isBot,from=1){
  obs=[];items=[];parts=[];pops=[];stars=[];ghosts=[];hist=[];
  score=0;food=0;level=from;levelX0=X0;signs=[];ink=X0-INK_START;combo=chain=0;lt=0;rec=[];recT=0;ghost=isBot?null:loadGhost(from);time=0;freeze=0;slowT=0;fx={clone:0,blade:0,wind:0,fire:0,ghost:0,shake:0};
  gen={x:isBot?700:from>1?X0+speedOf(from)*1.3:760,n:from,i:from>1?9:0,end:X0+speedOf(from)*LEVEL_SECONDS};reseed(from);gates=[{x:gen.end,n:from+1}];
+ if(!isBot&&daily)signs.push({x:X0+190,t:'One fall ends it'});
  if(!isBot&&from===1)signs.push({x:150,t:touch?'Hold the right arrow to run':'Hold the right arrow key to run'});
  cam={y:ground(X0),z:1,x:X0,lead:0,k:1,f:0,t:0,mid:X0};
  themeA=themeB||themeOf(from);themeB=themeOf(from);themeT=themeA===themeB?1:0;
@@ -217,7 +225,7 @@ function pick(n){
 // If you change the obstacles or spacing, raise COURSE so that old ghosts are dropped.
 const COURSE=3,startOf=n=>{let x=0;for(let i=1;i<n;i++)x+=speedOf(i)*LEVEL_SECONDS;return x};
 let seed=1;const roll=(a=1,b)=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;const v=((t^t>>>14)>>>0)/4294967296;return b===undefined?v*a:a+v*(b-a)};
-const reseed=n=>{seed=bot?rnd(1e9)|0:n*7919+COURSE*104729;gen.last='';gen.f=0};
+const reseed=n=>{seed=bot?rnd(1e9)|0:n*7919+(daily?variant(n):COURSE)*104729;gen.last='';gen.f=0};
 function generate(){
  while(gen.x<P.x+2600){
   const s=speedOf(gen.n);
@@ -354,7 +362,7 @@ try{const b=JSON.parse(store.get('bag'));if(b&&Array.isArray(b.own))bag={...bag,
 if(SHOP.every(t=>!t.usd||bag.own.includes(t.id)))unlockAll();       // the bundle means everything, for earlier buyers too
 function unlockAll(){for(const t of SHOP)if(!bag.own.includes(t.id))bag.own.push(t.id);bag.eq.power=bag.eq.power||'fireball'}
 const keep=()=>store.set('bag',JSON.stringify(bag)),owns=id=>bag.own.includes(id);
-function perks(){for(const k in PERKS)PERKS[k]=owns(k)&&!bag.off.includes(k)?1:0}
+function perks(){for(const k in PERKS)PERKS[k]=!daily&&owns(k)&&!bag.off.includes(k)?1:0}
 const PLAIN={band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:'',bolt:0};
 function dress(){Object.assign(LOOK,PLAIN);for(const slot of['band','blade','head','body','trail']){const id=trying&&trying.slot===slot?trying.id:owns(bag.eq[slot])?bag.eq[slot]:'';const t=id&&SHOP.find(t=>t.id===id);if(t)Object.assign(LOOK,t.look())}}
 // Points you score go into the bag, once each.
@@ -375,7 +383,7 @@ const POWERS=SHOP.filter(t=>t.slot==='power'),FILL=50;
 const FIRE=['#ff3b1f','#ff8a1f','#ffd84a'],HUE={fireball:['#ff3b1f','#ff9d1f','#fff3c4'],blast:['#ff3b1f','#ff9d1f','#fff3c4'],brimstone:['#c3140f','#ff7a1a','#ffe08a'],chain:[INK,'#8f98a8','#ffffff'],katana:['#e0202b','#ff8f98','#ffffff'],thunder:['#2f6bff','#8fd0ff','#ffffff'],laser:['#ff1f5a','#ff8fb0','#ffffff']};
 const TIME={fireball:1.5,blast:1.5,chain:3.2,katana:1.1,brimstone:2.7,thunder:1.6,laser:1.6};
 let pw=null,booms=[],charge=0;
-const power=()=>owns(bag.eq.power)?bag.eq.power:'';
+const power=()=>!daily&&owns(bag.eq.power)?bag.eq.power:'';
 function cast(id){pw={id,t:0,T:TIME[id],n:0,x:P.x+30*P.dir,d:P.dir,rocks:[],bolts:[],hit:0};snd.cast(id);fx.shake=calm?0:.6;cam.k*=1.1}
 function unleash(){
  if(mode!=='play'&&mode!=='t'||P.dead||pw)return;const id=power();if(!id)return;
@@ -655,7 +663,7 @@ function stepTails(dt){
 /* ---------- crash: the skeleton goes limp and tumbles down the line ---------- */
 const BONES=[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[1,7],[7,8],[1,9],[9,10]];
 function crash(pit){
- if(P.dead)return;P.dead=true;if(!bot&&mode==='play'){lives--;showLives()}P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();
+ if(P.dead)return;P.dead=true;if(!bot&&mode==='play'&&!daily){lives--;showLives()}P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();
  const v=P.vx;P.atk=null;P.rag=P.J.map((j,i)=>({x:j.x,y:j.y,vx:pit?v*.75:rnd(.1,.55)*v+(i<2?v*.35:0),vy:pit?-P.vy*.3+60:-rnd(180,420)}));
  P.len=BONES.map(([a,b])=>hypot(P.J[a].x-P.J[b].x,P.J[a].y-P.J[b].y)||1);
  for(let i=0;i<14;i++)puff(P.x,ground(P.x)-P.y-30,rnd(-200,260),rnd(-260,60));
@@ -737,9 +745,9 @@ function judge(){
 }
 /* ---------- ghosts: your best attempt at each level runs beside you ---------- */
 const RATE=1/15,gkey=n=>'ghost'+COURSE+'.'+n;
-function loadGhost(n){try{const g=JSON.parse(store.get(gkey(n)));return g&&g.f?.length>3?g:null}catch{return null}}
+function loadGhost(n){if(daily)return null;try{const g=JSON.parse(store.get(gkey(n)));return g&&g.f?.length>3?g:null}catch{return null}}
 function record(dt){if(bot||!P.moved||boss||fromBoss)return;lt+=dt;recT-=dt;if(recT<=0){recT+=RATE;const gy=ground(P.x);rec.push([Math.round(P.x-levelX0),P.face,...P.J.flatMap(j=>[Math.round(j.x-P.x),Math.round(j.y-gy)])])}}
-function saveGhost(done){if(rec.length<8)return false;const x=P.x-levelX0,g=ghost,better=!g||(done&&!g.done)||(done&&g.done?lt<g.t:!done&&!g.done&&x>g.x);
+function saveGhost(done){if(daily||rec.length<8)return false;const x=P.x-levelX0,g=ghost,better=!g||(done&&!g.done)||(done&&g.done?lt<g.t:!done&&!g.done&&x>g.x);
  if(better)store.set(gkey(level),JSON.stringify({done,t:+lt.toFixed(2),x:Math.round(x),f:rec}));return better}
 function ghostAt(){const q=lt/RATE,i=floor(q),a=ghost.f[i],b=ghost.f[i+1];if(!a||!b)return null;const t=q-i,v=k=>mix(a[k],b[k],t),x=levelX0+v(0),gy=ground(x);
  return{face:a[1],x,J:P.pose&&Array.from({length:11},(_,k)=>({x:x+v(2+k*2),y:gy+v(3+k*2)}))}}
@@ -769,7 +777,7 @@ function debris(o){
  const x=o.x;for(let i=0;i<16;i++){const l=rnd(.5,1);parts.push({x:x+rnd(o.w),y:ground(x)-rnd(max(0,o.y0),o.y1),vx:P.sp*.7+rnd(-150,350),vy:rnd(-420,-40),g:1500,l,m:l,len:rnd(8,24),a:rnd(TAU),va:rnd(-14,14)})}
 }
 function levelUp(n){const old=ghost,b=saveGhost(true);if(old?.done)pop(b?`Ghost beaten by ${(old.t-lt).toFixed(1)}s`:`Ghost won by ${(lt-old.t).toFixed(1)}s`,P.x+90,ground(P.x)-300,20,2.2);
- level=n;levelX0=startOf(n);lt=0;rec=[];recT=0;ghost=loadGhost(n);score+=100*(n-1);bank();if(PERKS.clone)fx.clone=1e6;asking=ASKS[n]&&!asked[n]&&!(ASKS[n]==='share'&&asked.shared)?{n,t:.4}:null;cp={level:n,score,food};ink=min(ink,P.x-INK_LAG);const t=themeOf(n);themeA=themeB;themeB=t;themeT=0;snd.gong();
+ level=n;levelX0=startOf(n);lt=0;rec=[];recT=0;ghost=loadGhost(n);score+=100*(n-1);bank();if(PERKS.clone)fx.clone=1e6;asking=!daily&&ASKS[n]&&!asked[n]&&!(ASKS[n]==='share'&&asked.shared)?{n,t:.4}:null;cp={level:n,score,food};ink=min(ink,P.x-INK_LAG);const t=themeOf(n);themeA=themeB;themeB=t;themeT=0;snd.gong();
  pop('Level '+n,P.x+90,ground(P.x)-250,44,2.2);pop(t.n,P.x+90,ground(P.x)-212,21,2.2);
  const m=MOVES.find(m=>m.learn===n);if(m)pop('New move: '+m.n.toLowerCase()+', '+m.s,P.x+90,ground(P.x)-180,18,2.6);showNext()}
 function pop(t,x,y,s,l=.9){pops.push({t,x,y,s,l,m:l})}
@@ -1144,6 +1152,8 @@ async function lbShow(note){
   msg(note||(refused?'That name or score wasn\'t accepted. Try another name, or wait a few seconds.':!lbName?'Pick a nickname to compete. Everyone can see it, so don\'t use your real name.':!lbRun?'Finish a run to post your first score.':lbDue()?'Your score hasn\'t been posted yet. It will be sent again after your next run.':rows.length?'Only your best run counts.':'No scores yet. Be the first.'))}
  catch{$('blist').replaceChildren();msg('The ranking isn\'t loading right now. You can keep playing, and your best run will be sent later.')}}
 function openBoard(){if(!LB_ON||!$('board').showModal)return;$('board').showModal();lbShow()}
+// After every daily run. day is like '20261223'. Filled in once the daily ranking's rules are in place.
+async function lbDailyOver(day,s,l){$('rank').hidden=true}
 async function lbRunOver(s,l){ // after every run
  const out=$('rank');out.hidden=true;if(!LB_ON||s<1)return;
  if(!lbRun||s>lbRun.s){lbRun={s,l};lbSet('lbRun',lbRun)}
@@ -1170,12 +1180,27 @@ $('ay').addEventListener('click',()=>{if($('ay').dataset.k==='share'){asked.shar
 function showPower(){const id=power(),t=SHOP.find(t=>t.id===id);$('pwr').hidden=!id;if(!id)return;$('pwr').firstChild.textContent='F: '+t.n;powerIcon($('padF').querySelector('canvas'),id)}
 function showCharge(){$('pwr').lastChild.firstChild.style.transform=`scaleX(${charge})`;$('padF').firstChild.style.setProperty('--c',charge*100+'%');for(const i of['pwr','padF'])$(i).classList.toggle('full',charge>=1)}
 function showNext(){const l=MOVES.filter(m=>m.learn<=level),m=l[P.mi%l.length];$('mv').textContent=m.n+', '+m.s}
-function play(from){audio();if(!from||lives<1)lives=LIVES;from=from||1;showLives();if(from<2)cp={level:1,score:0,food:0};reset(false,from);score=cp.score;banked=floor(score);food=cp.food;if(cp.boss)toBoss();asking=null;trying=null;perks();if(PERKS.clone)fx.clone=1e6;keys.left=keys.right=0;mode='play';pads(true);document.documentElement.classList.remove('over');document.documentElement.classList.add('playing');for(const i of['menu','over','paused'])$(i).hidden=true;$('hud').classList.remove('off');$('pause').hidden=false;$('best').textContent=best?'Best '+best.toLocaleString():'';showNext();document.activeElement?.blur()}
-function gameOver(){mode='over';document.documentElement.classList.replace('playing','over');saveGhost(false);const won=bank();const pct=Math.round(clamp((P.x-levelX0)/(speedOf(level)*LEVEL_SECONDS),0,1)*100),s=floor(score),top=s>best&&best>0;if(s>best){best=s;store.set('best',s)}
+let streak={last:'',n:0,best:0};try{streak={...streak,...JSON.parse(store.get('daily'))}}catch{}
+const yesterday=()=>dayKey(Date.now()-864e5),streakNow=()=>streak.last===dayKey()||streak.last===yesterday()?streak.n:0;
+function playDaily(){if(!daily)mainRun={cp,lives};daily=dayKey();cp={level:DAY1,score:0,food:0};play(DAY1)}
+function leaveDaily(){daily='';({cp,lives}=mainRun);mainRun=null}
+const retry=()=>daily?playDaily():play(cp.level);
+function showStreak(){const n=streakNow();for(const b of document.querySelectorAll('.daily'))b.textContent=n>1?`Daily challenge, day ${n}`:'Daily challenge'}
+function dailyOver(s){ // the first finish of the day keeps the streak alive and pays a bonus
+ let bonus=0;if(streak.last!==daily){streak={last:daily,n:streak.last===dayKey(Date.parse(daily.replace(/(....)(..)(..)/,'$1-$2-$3'))-864e5)?streak.n+1:1,best:0};bonus=500*min(streak.n,7);bag.pts+=bonus;keep()}
+ const top=s>streak.best;if(top)streak.best=s;store.set('daily',JSON.stringify(streak));showStreak();return{bonus,top}}
+function play(from){audio();if(!daily&&(!from||lives<1))lives=LIVES;from=from||1;showLives();$('lives').hidden=!!daily;if(from<2&&!daily)cp={level:1,score:0,food:0};reset(false,from);score=cp.score;banked=floor(score);food=cp.food;if(cp.boss&&!daily)toBoss();asking=null;trying=null;perks();if(PERKS.clone)fx.clone=1e6;keys.left=keys.right=0;mode='play';pads(true);document.documentElement.classList.remove('over');document.documentElement.classList.add('playing');for(const i of['menu','over','paused'])$(i).hidden=true;$('hud').classList.remove('off');$('pause').hidden=false;{const b=daily?streak.last===daily?streak.best:0:best;$('best').textContent=b?(daily?'Today ':'Best ')+b.toLocaleString():''}showNext();document.activeElement?.blur()}
+function gameOver(){mode='over';document.documentElement.classList.replace('playing','over');saveGhost(false);const won=bank();const pct=Math.round(clamp((P.x-levelX0)/(speedOf(level)*LEVEL_SECONDS),0,1)*100),s=floor(score),top=!daily&&s>best&&best>0;for(const b of document.querySelectorAll('#over .daily'))b.hidden=!!daily;if(daily)return dailyEnd(s,won);if(s>best){best=s;store.set('best',s)}
  $('ot').textContent=!lives?'Out of lives':top?'New best run':P.why==='ink'?'Swallowed whole':'Down, not out';$('os').textContent=(P.why==='ink'?'The ink caught you. ':P.why==='pit'?'Mind the gap. ':P.why==='boss'?'The boss still stands. ':P.why==='foe'?'Cut down in a sword fight. ':'')+`${s.toLocaleString()} points, ${pct}% through level ${level}. Best ${best.toLocaleString()}.`+(lives?` ${lives} ${lives>1?'lives':'life'} left.`:' That was your last life, so you start again at level 1. Your items and shop points are safe.')+(won?` You banked ${won.toLocaleString()} to spend in the shop.`:'');
  social(`I scored ${s.toLocaleString()} and reached level ${level} in Ninjako, the stick ninja game by @dellverli. Beat that.`);
- $('again').textContent=cp.boss?'Fight the boss again':level>1?'Retry level '+level:'Run again';$('fresh').hidden=level<2||!lives;if(!lives){cp={level:1,score:0,food:0};$('again').textContent='Start again'}pads(false);
+ $('again').textContent=cp.boss?'Fight the boss again':level>1?'Retry level '+level:'Run again';$('fresh').textContent='Start over from level 1';$('fresh').hidden=level<2||!lives;if(!lives){cp={level:1,score:0,food:0};$('again').textContent='Start again'}pads(false);
  $('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now();lbRunOver(s,level)}
+function dailyEnd(s,won){
+ const d=dailyOver(s);$('ot').textContent=d.top?'Your best today':'Down, not out';
+ $('os').textContent=`${s.toLocaleString()} points in today's challenge, down in level ${level}.`+(d.top?'':` Your best today is ${streak.best.toLocaleString()}.`)+(d.bonus?` ${streak.n>1?`Day ${streak.n} in a row`:'Your streak starts today'}: ${d.bonus.toLocaleString()} bonus points for the shop.`:won?` You banked ${won.toLocaleString()} to spend in the shop.`:'')+(d.bonus?'':' A new course starts at midnight UTC.');
+ social(`I scored ${s.toLocaleString()} in today's Ninjako daily challenge by @dellverli. Everyone gets the same course. Can you beat that?`);
+ $('again').textContent='Try again';$('fresh').hidden=false;$('fresh').textContent='Back to the main game';pads(false);
+ $('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now();lbDailyOver(daily,s,level)}
 let overAt=0;
 /* ---------- lives: the fifth fall sends you back to level 1. Points in the bag, items and bests are kept. ---------- */
 const LIVES=5;let lives=LIVES;
@@ -1184,14 +1209,14 @@ const keys={left:0,right:0};                      // each holds the time it was 
 const steer=()=>{if(P&&!bot&&!duel)P.go=keys.right>keys.left?1:keys.left?-1:0};
 const pads=on=>{for(const i of['padL','padR','padS','padK'])$(i).classList.toggle('live',on);$('padF').classList.toggle('live',on&&!!power());showPower();for(const b of document.querySelectorAll('.pad b'))b.classList.remove('on')};
 function pause(on){if(on&&mode==='play'&&!P.dead){mode='pause';$('paused').hidden=false;$('pause').hidden=true;pads(false)}else if(!on&&mode==='pause'){audio();mode='play';$('paused').hidden=$('ask').hidden=true;$('pause').hidden=false;duck(false);keys.left=keys.right=0;steer();pads(true)}}
-$('start').onclick=$('fresh').onclick=()=>play();$('again').onclick=()=>play(cp.level);$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=openShop;$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
+$('start').onclick=()=>play();$('fresh').onclick=()=>{if(daily){const n=mainRun.lives<1||mainRun.cp.level<2&&!mainRun.cp.score;leaveDaily();play(n?0:cp.level)}else play()};$('again').onclick=retry;for(const b of document.querySelectorAll('.daily'))b.onclick=playDaily;showStreak();$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=openShop;$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
 function setMute(m){muted=m;store.set('mute',m?'1':'0');$('wave').style.display=m?'none':'';$('mute').setAttribute('aria-pressed',m);$('mute').setAttribute('aria-label',m?'Turn sound on':'Turn sound off');if(out)out.gain.value=m?0:.5}
 setMute(muted);$('mute').onclick=()=>{setMute(!muted);$('mute').blur()};
 addEventListener('blur',()=>{if(P)P.hold=false;keys.left=keys.right=0;steer();pause(true)});document.addEventListener('visibilitychange',()=>document.hidden&&pause(true));
 
 addEventListener('keydown',e=>{if($('tip').open||$('board').open)return;       // an open panel has the keyboard
  const k=e.code,up=k==='Space'||k==='ArrowUp'||k==='KeyW',dn=k==='ArrowDown',typed=(e.key||'').toUpperCase(),cut=/^[A-Z]$/.test(typed)?/[ASD]/.test(typed)&&typed:{KeyA:'A',KeyS:'S',KeyD:'D'}[k];
- if(mode==='play'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){if(typed==='F'){unleash();return}const n=+e.key;if(n>0&&n<=POWERS.length&&owns(POWERS[n-1].id)&&!pw&&duel?.ph!=='pow'){bag.eq.power=POWERS[n-1].id;keep();showPower();$('padF').classList.add('live');return}}
+ if(mode==='play'&&!e.repeat&&!e.ctrlKey&&!e.metaKey){if(typed==='F'){unleash();return}const n=+e.key;if(n>0&&n<=POWERS.length&&!daily&&owns(POWERS[n-1].id)&&!pw&&duel?.ph!=='pow'){bag.eq.power=POWERS[n-1].id;keep();showPower();$('padF').classList.add('live');return}}
  if(cut&&mode==='play'&&!e.ctrlKey&&!e.metaKey){if(!e.repeat)strike(cut);return}
  if(k==='KeyM'&&!e.repeat)return setMute(!muted);
  if(mode==='shop'){if(k==='Escape')closeShop();return}
@@ -1200,7 +1225,7 @@ addEventListener('keydown',e=>{if($('tip').open||$('board').open)return;       /
  if(side){if(mode==='play')e.preventDefault();if(!e.repeat){keys[side]=e.timeStamp||1;steer()}return}
  if(mode==='play'){if(up||dn)e.preventDefault();if(!e.repeat){if(up)jump();if(dn)duck(true)}return}
  if(/^(A|BUTTON)$/.test(document.activeElement?.tagName)||k!=='Space'||e.repeat)return;
- e.preventDefault();if(mode==='pause')pause(false);else if(mode==='menu'||performance.now()-overAt>450)play(mode==='over'?cp.level:0);
+ e.preventDefault();if(mode==='pause')pause(false);else if(mode==='menu'||performance.now()-overAt>450)mode==='over'?retry():play();
 });
 addEventListener('keyup',e=>{const k=e.code;if(k==='ArrowLeft')keys.left=0;if(k==='ArrowRight')keys.right=0;steer();if(k==='ArrowDown')if(!bot)duck(false)});
 // On-screen arrows. A thumb can roll from one to the other without lifting.
@@ -1217,7 +1242,7 @@ for(const id of['padL','padR']){const el=$(id),held=new Map();
  el.addEventListener('contextmenu',e=>e.preventDefault())}
 // Tapping or flicking anywhere else also works: a flick acts as soon as its direction is clear; a tap jumps on release, or after 90 ms if held.
 const st=$('stage');let g0=null;
-st.addEventListener('pointerdown',e=>{if(mode==='over'&&performance.now()-overAt>700)return play(cp.level);if(mode!=='play')return;
+st.addEventListener('pointerdown',e=>{if(mode==='over'&&performance.now()-overAt>700)return retry();if(mode!=='play')return;
  if(e.pointerType==='mouse'){if(e.button===0)jump();return}
  clearTimeout(g0?.t);const g=g0={id:e.pointerId,y:e.clientY,x:e.clientX,done:false,at:0};g.t=setTimeout(()=>{if(!g.done){g.done=true;g.at=performance.now();if(mode==='play')jump()}},90)});
 st.addEventListener('pointermove',e=>{const g=g0;if(!g||g.id!==e.pointerId||mode!=='play')return;const d=e.clientY-g.y;
@@ -1236,7 +1261,7 @@ function advance(dt){
  }
  render(dt);music();
  if(asking&&mode==='play'&&!duel&&!P.dead&&(asking.t-=dt)<0)showAsk();
- if(mode==='play'){showCharge();$('pts').textContent=floor(score).toLocaleString();$('lvl').textContent='Level '+level;const m=multi();$('combo').classList.toggle('off',m<2);if(m>1)$('cm').textContent='×'+m;$('cfill').style.transform=`scaleX(${clamp(chain/CHAIN,0,1)})`;const e=gates[0]?gates[0].x:1;$('fill').style.transform=`scaleX(${clamp((P.x-levelX0)/(e-levelX0),0,1)})`}
+ if(mode==='play'){showCharge();$('pts').textContent=floor(score).toLocaleString();$('lvl').textContent=daily?'Daily, level '+level:'Level '+level;const m=multi();$('combo').classList.toggle('off',m<2);if(m>1)$('cm').textContent='×'+m;$('cfill').style.transform=`scaleX(${clamp(chain/CHAIN,0,1)})`;const e=gates[0]?gates[0].x:1;$('fill').style.transform=`scaleX(${clamp((P.x-levelX0)/(e-levelX0),0,1)})`}
 }
 let last=0;function frame(t){const dt=clamp((t-last)/1000,.001,.05);last=t;advance(dt);requestAnimationFrame(frame)}
 addEventListener('resize',size);size();reset(true);requestAnimationFrame(frame);
