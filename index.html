@@ -66,6 +66,14 @@ button.soc{cursor:pointer}
 #tip header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:3px solid var(--ink)}#tip h2{font-size:22px}
 #tipbox{position:relative;flex:1;min-height:0;background:#f9f9f9}#tipbox iframe{position:absolute;inset:0;width:100%;height:100%;border:0}#tipmsg{margin:0;padding:32px 20px;text-align:center}
 #tipout{text-align:center}
+#board{width:min(460px,100vw - 20px);height:min(720px,100dvh - 20px);max-width:none;max-height:none;margin:auto;padding:0;border:3px solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);overflow:hidden}
+#board[open]{display:flex;flex-direction:column}#board::backdrop{background:#121212b3}
+#board header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:3px solid var(--ink)}#board h2{font-size:22px}
+#bbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 16px}#bbody p{margin:6px 0 12px}#bgate{text-align:center;padding:24px 8px}
+#blist{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}#blist li{display:grid;grid-template-columns:2.4em 1fr auto;gap:8px;align-items:baseline;padding:8px 6px;border-bottom:2px solid #12121218}
+#blist li b{font:400 18px/1.2 "Potta One",cursive}#blist li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}#blist li small{font-weight:500;font-size:13px;margin-left:6px}#blist li.me{background:var(--ink);color:#fff;border-radius:10px}
+#bname{display:flex;gap:8px;margin:0 0 6px}#bname input{flex:1;min-height:46px;border:2.5px solid var(--ink);border-radius:23px;padding:0 16px;font:700 16px/1 "Zen Kaku Gothic New",sans-serif;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text}
+#rank{font-weight:700}.card #rank{margin-top:-8px}#board.gate{height:fit-content}#board.gate .row{display:none}#over .soc{padding:4px 16px}@media(max-height:480px){#over{width:min(640px,100vw - 32px)}#over .row{margin-top:8px}#over p{max-width:none}}
 button.txt{background:none;border:0}
 .pad{position:fixed;bottom:var(--b);display:none;gap:10px;z-index:3;touch-action:none}
 #padL{left:var(--l)}#padR{right:var(--r)}
@@ -89,12 +97,12 @@ button.txt{background:none;border:0}
 <div id="menu" class="panel">
  <h1>Ninjako</h1>
  <p id="how"></p>
- <div class="duo"><button id="start" class="go">Start running</button><button class="soc shop">Shop</button></div>
+ <div class="duo"><button id="start" class="go">Start running</button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
  <div class="row"></div>
 </div>
 <div id="over" class="panel card" hidden>
- <h2 id="ot"></h2><p id="os"></p>
- <div class="duo"><button id="again" class="go"></button><button class="soc shop">Shop</button></div>
+ <h2 id="ot"></h2><p id="os"></p><p id="rank" role="status" hidden></p>
+ <div class="duo"><button id="again" class="go"></button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
  <div class="row"></div>
  <button id="fresh" class="txt">Start over from level 1</button>
 </div>
@@ -107,6 +115,9 @@ button.txt{background:none;border:0}
 <section id="shop" aria-label="Shop" hidden><header><h2>Shop</h2><b id="bagpts"></b><button id="shopx" class="soc">Done</button></header><div id="shelf"></div></section>
 <dialog id="tip" aria-labelledby="tiph"><header><h2 id="tiph">Support the game</h2><button id="tipx" class="soc">Close</button></header>
 <div id="tipbox"><p id="tipmsg">Loading Ko-fi…</p></div><a id="tipout" class="txt" target="_blank" rel="noopener">Open on Ko-fi instead</a></dialog>
+<dialog id="board" aria-labelledby="bh"><header><h2 id="bh">World ranking</h2><button id="bx" class="soc">Close</button></header>
+<div id="bbody"><div id="bgate"><p>Ninjako is made by @dellverli. Follow on X for new levels and updates.</p><a id="bfollow" class="go" target="_blank" rel="noopener" href="https://x.com/intent/follow?screen_name=dellverli">Follow on X</a><br><button id="bskip" class="txt">Skip to the ranking</button></div>
+<div id="bmain"><form id="bname"><input id="bnick" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your ninja name" placeholder="Your ninja name"><button class="soc">Compete</button></form><p id="bmsg" role="status"></p><ol id="blist"></ol></div><div class="row"></div></div></dialog>
 <div id="tools">
  <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
  <button id="mute" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
@@ -886,6 +897,63 @@ function openTip(){
 document.addEventListener('click',e=>{const a=e.target.closest?.('a');if(!a||a.id==='tipout'||a.getAttribute('href')!==DONATE_URL||!CAN_EMBED||!$('tip').showModal||e.ctrlKey||e.metaKey||e.shiftKey)return;e.preventDefault();openTip()});
 $('tipx').onclick=()=>$('tip').close();$('tip').addEventListener('click',e=>{if(e.target===$('tip'))$('tip').close()});
 
+/* ---------- world ranking ----------
+   Scores live in Firebase (Firestore). The key is a public project id, not a secret; firestore.rules is what guards the data.
+   With an empty project the ranking stays hidden. FOLLOW_FIRST shows a skippable follow prompt once, before the ranking opens. The game never waits for any of this. */
+const LB={project:'ninjako-5fc49',key:'AIzaSyDndRv0jloL9psJyd4NB0yqh6j9ZjQU5tY'},FOLLOW_FIRST=true;
+const LB_ON=!!LB.project&&CAN_EMBED;
+let lbRows=null,lbAt=0,lbBusy=null;
+const lbJSON=k=>{try{return JSON.parse(store.get(k))}catch{return null}},lbSet=(k,v)=>store.set(k,JSON.stringify(v));
+// lbRun: this browser's best run since the ranking opened. lbSent: what the server already has. lbUser: anonymous player id.
+let lbRun=lbJSON('lbRun'),lbSent=lbJSON('lbSent'),lbUser=lbJSON('lbUser'),lbName=store.get('lbName')||'',lbToken=null;
+async function lbCall(url,body,auth){
+ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout?.(9000)});
+ const d=await r.json().catch(()=>null);if(!r.ok){const e=new Error(d?.error?.message||'HTTP '+r.status);e.code=r.status;throw e}return d}
+const LB_DOCS=`projects/${LB.project}/databases/(default)/documents`,lbUrl=m=>`https://firestore.googleapis.com/v1/${LB_DOCS}:${m}`;
+async function lbLogin(){
+ if(lbToken&&lbToken.till>Date.now())return lbToken.id;
+ if(lbUser)try{const d=await lbCall('https://securetoken.googleapis.com/v1/token?key='+LB.key,{grant_type:'refresh_token',refresh_token:lbUser.key});lbToken={id:d.id_token,till:Date.now()+3e6};return lbToken.id}
+  catch(e){if(e.code!==400||!/TOKEN|USER/.test(e.message))throw e;lbUser=lbSent=null;lbSet('lbSent',null)}
+ const d=await lbCall('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key='+LB.key,{returnSecureToken:true});
+ lbUser={id:d.localId,key:d.refreshToken};lbSet('lbUser',lbUser);lbToken={id:d.idToken,till:Date.now()+3e6};return lbToken.id}
+const lbDue=()=>lbRun&&lbName&&(!lbSent||lbRun.s>lbSent.s||lbName!==lbSent.n);
+async function lbPost(){ // sends the best run, if the server doesn't have it yet
+ if(lbBusy)await lbBusy.catch(()=>{});if(!lbDue())return;
+ const run={s:lbRun.s,l:lbRun.l,n:lbName};
+ lbBusy=(async()=>{const t=await lbLogin();
+  await lbCall(lbUrl('commit'),{writes:[{update:{name:LB_DOCS+'/scores/'+lbUser.id,fields:{name:{stringValue:run.n},score:{integerValue:String(run.s)},level:{integerValue:String(run.l)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]},t);
+  lbSent=run;lbSet('lbSent',run);lbAt=0})();
+ try{await lbBusy}finally{lbBusy=null}}
+async function lbRank(s){const d=await lbCall(lbUrl('runAggregationQuery'),{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'score'},op:'GREATER_THAN',value:{integerValue:String(s)}}}},aggregations:[{alias:'n',count:{}}]}});return+d[0].result.aggregateFields.n.integerValue+1}
+async function lbTop(){if(lbRows&&Date.now()-lbAt<60000)return lbRows;
+ const d=await lbCall(lbUrl('runQuery'),{structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:25}});
+ lbRows=d.filter(r=>r.document).map(r=>{const f=r.document.fields;return{id:r.document.name.split('/').pop(),n:f.name.stringValue,s:+f.score.integerValue,l:+f.level.integerValue}});lbAt=Date.now();return lbRows}
+const lbOpen=()=>!FOLLOW_FIRST||store.get('followed')==='1';
+function lbItem(place,r,me){const li=document.createElement('li'),b=document.createElement('b'),n=document.createElement('span'),l=document.createElement('small'),p=document.createElement('b');b.textContent=place;n.textContent=r.n;l.textContent='level '+r.l;n.append(l);p.textContent=r.s.toLocaleString();li.className=me?'me':'';li.append(b,n,p);return li}
+async function lbShow(note){
+ $('board').classList.toggle('gate',!lbOpen()); $('bgate').hidden=lbOpen();$('bmain').hidden=!lbOpen();if(!lbOpen())return;
+ $('bnick').value=$('bnick').value||lbName;$('bname').querySelector('button').textContent=lbName?'Rename':'Compete';
+ const msg=t=>$('bmsg').textContent=t;msg(note||'Loading scores…');
+ let refused=false;try{await lbPost()}catch(e){refused=e.code===403}
+ try{const rows=await lbTop(),i=rows.findIndex(r=>r.id===lbUser?.id),l=rows.map((r,j)=>lbItem(j+1,r,j===i));
+  if(i<0&&lbSent)l.push(lbItem(await lbRank(lbSent.s),{n:lbSent.n,s:lbSent.s,l:lbSent.l},true));
+  $('blist').replaceChildren(...l);
+  msg(note||(refused?'That name or score wasn\'t accepted. Try another name, or wait a few seconds.':!lbName?'Pick a nickname to compete. Everyone can see it, so don\'t use your real name.':!lbRun?'Finish a run to post your first score.':lbDue()?'Your score hasn\'t been posted yet. It will be sent again after your next run.':rows.length?'Only your best run counts.':'No scores yet. Be the first.'))}
+ catch{$('blist').replaceChildren();msg('The ranking isn\'t loading right now. You can keep playing, and your best run will be sent later.')}}
+function openBoard(){if(!LB_ON||!$('board').showModal)return;$('board').showModal();lbShow()}
+async function lbRunOver(s,l){ // after every run
+ const out=$('rank');out.hidden=true;if(!LB_ON||s<1)return;
+ if(!lbRun||s>lbRun.s){lbRun={s,l};lbSet('lbRun',lbRun)}
+ if(!lbName||!lbOpen())return;const at=overAt;
+ try{await lbPost();if(!lbSent)return;const r=await lbRank(lbSent.s);if(at===overAt){out.textContent=`You're number ${r.toLocaleString()} in the world.`;out.hidden=false}}catch{}}
+for(const b of document.querySelectorAll('.world')){b.hidden=!LB_ON;b.onclick=openBoard}
+$('bfollow').addEventListener('click',()=>{store.set('followed','1');setTimeout(()=>lbShow(),600)});
+$('bskip').onclick=()=>{store.set('followed','1');lbShow()};
+$('bx').onclick=()=>$('board').close();$('board').addEventListener('click',e=>{if(e.target===$('board'))$('board').close()});
+$('bname').addEventListener('submit',e=>{e.preventDefault();const n=$('bnick').value.trim().replace(/\s+/g,' ');
+ if(!/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,14}[A-Za-z0-9]$/.test(n)){$('bmsg').textContent='Use 3 to 16 letters and numbers. Spaces, dots, dashes and underscores can go in the middle.';return}
+ const old=lbSent?.n||'';lbName=n;lbShow().then(()=>{if(lbRun&&lbSent?.n!==n&&/accepted/.test($('bmsg').textContent))lbName=old;store.set('lbName',lbName)})});
+
 /* ---------- asking for help: once each, right after a level is won ---------- */
 const ASKS={2:'share',4:'support',6:'share',9:'support'};
 let asking=null,asked={};try{asked=JSON.parse(store.get('asked'))||{}}catch{}
@@ -902,7 +970,7 @@ function gameOver(){mode='over';document.documentElement.classList.replace('play
  $('ot').textContent=top?'New best run':P.why==='ink'?'Swallowed whole':'Down, not out';$('os').textContent=(P.why==='ink'?'The ink caught you. ':P.why==='pit'?'Mind the gap. ':P.why==='foe'?'Cut down in a sword fight. ':'')+`${s.toLocaleString()} points, ${pct}% through level ${level}. Best ${best.toLocaleString()}.`+(won?` You banked ${won.toLocaleString()} to spend in the shop.`:'');
  social(`I scored ${s.toLocaleString()} and reached level ${level} in Ninjako, the stick ninja game by @dellverli. Beat that.`);
  $('again').textContent=level>1?'Retry level '+level:'Run again';$('fresh').hidden=level<2;pads(false);
- $('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now()}
+ $('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now();lbRunOver(s,level)}
 let overAt=0;
 const keys={left:0,right:0};                      // each holds the time it was pressed, so the latest one wins
 const steer=()=>{if(P&&!bot&&!duel)P.go=keys.right>keys.left?1:keys.left?-1:0};
@@ -913,7 +981,7 @@ function setMute(m){muted=m;store.set('mute',m?'1':'0');$('wave').style.display=
 setMute(muted);$('mute').onclick=()=>{setMute(!muted);$('mute').blur()};
 addEventListener('blur',()=>{if(P)P.hold=false;keys.left=keys.right=0;steer();pause(true)});document.addEventListener('visibilitychange',()=>document.hidden&&pause(true));
 
-addEventListener('keydown',e=>{if($('tip').open)return;       // the tip panel has the keyboard
+addEventListener('keydown',e=>{if($('tip').open||$('board').open)return;       // an open panel has the keyboard
  const k=e.code,up=k==='Space'||k==='ArrowUp'||k==='KeyW',dn=k==='ArrowDown',typed=(e.key||'').toUpperCase(),cut=/^[A-Z]$/.test(typed)?/[ASD]/.test(typed)&&typed:{KeyA:'A',KeyS:'S',KeyD:'D'}[k];
  if(cut&&mode==='play'&&!e.ctrlKey&&!e.metaKey){if(!e.repeat)strike(cut);return}
  if(k==='KeyM'&&!e.repeat)return setMute(!muted);
