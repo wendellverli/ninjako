@@ -27,7 +27,8 @@ canvas{display:block;width:100%;height:100%}
 #pts{font-size:32px;line-height:1;text-align:right;font-variant-numeric:tabular-nums}
 #best{font:700 14px/1.4 "Zen Kaku Gothic New",sans-serif;text-align:right}
 #combo{font-size:30px;line-height:1.1;text-align:right;color:var(--ink);margin-top:4px;transition:opacity .2s}#cbar{height:5px;width:70px;margin:3px 0 0 auto}#cfill{height:100%;background:var(--ink);transform-origin:100% 0}
-#next{margin-top:10px;font-size:16px;line-height:1.3}
+#lives{display:flex;gap:5px;margin-top:7px}#lives svg{width:21px;height:21px;display:block}#lives .gone{opacity:.28}#lives .gone path,#lives .gone circle{fill:none}
+#next{margin-top:8px;font-size:16px;line-height:1.3}
 #next small{display:block;font:700 14px/1.3 "Zen Kaku Gothic New",sans-serif}
 #tools{position:fixed;right:var(--r);bottom:var(--b);display:flex;gap:8px;z-index:3}
 button,a.btn{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
@@ -98,7 +99,7 @@ button.txt{background:none;border:0}
 </style></head><body>
 <div id="stage"><canvas id="c" role="img" aria-label="A stick figure ninja with a red headband running along a drawn line"></canvas></div>
 <div id="hud" class="off">
- <div id="top"><div><div id="lvl">Level 1</div><div id="bar"><div id="fill"></div></div><div id="next"><small>Next jump</small><span id="mv"></span></div><div id="pwr" hidden><small></small><div><i></i></div></div></div><div><div id="pts">0</div><div id="best"></div><div id="combo" class="off"><span id="cm"></span><div id="cbar"><div id="cfill"></div></div></div></div></div>
+ <div id="top"><div><div id="lvl">Level 1</div><div id="bar"><div id="fill"></div></div><div id="lives" role="img"></div><div id="next"><small>Next jump</small><span id="mv"></span></div><div id="pwr" hidden><small></small><div><i></i></div></div></div><div><div id="pts">0</div><div id="best"></div><div id="combo" class="off"><span id="cm"></span><div id="cbar"><div id="cfill"></div></div></div></div></div>
 </div>
 <div id="menu" class="panel">
  <h1>Ninjako</h1>
@@ -270,13 +271,13 @@ const SHOP=[
  {id:'guard',n:'Iron guard',slot:'perk',pts:6000,d:'Take one more hit in every fight.'},
  {id:'rice',n:'Rice magnet',slot:'perk',pts:8000,d:'Rice balls fly to you.'},
  {id:'clone',n:'Shadow start',slot:'perk',pts:12000,d:'A clone takes the first hit of each level.'},
- {id:'fireball',n:'Fireball',slot:'power',pts:10000,d:'Bursts on the first thing it hits.'},
- {id:'katana',n:'Great katana',slot:'power',pts:12000,d:'One swing cuts everything ahead.'},
- {id:'chain',n:'Spiked ball and chain',slot:'power',pts:15000,d:'Spins around you and smashes what it meets.'},
- {id:'blast',n:'Flame blast',slot:'power',pts:18000,d:'A roaring cone of fire.'},
- {id:'thunder',n:'Thunder strike',slot:'power',pts:22000,d:'Lightning finds the next five dangers.'},
- {id:'laser',n:'Laser beam',slot:'power',pts:28000,d:'Burns a line to the horizon.'},
- {id:'brimstone',n:'Fire and brimstone',slot:'power',pts:35000,d:'Meteors rain on the road ahead.'},
+ {id:'fireball',n:'Fireball',slot:'power',pts:50000,d:'Bursts on the first thing it hits.'},
+ {id:'katana',n:'Great katana',slot:'power',pts:80000,d:'One swing cuts everything ahead.'},
+ {id:'chain',n:'Spiked ball and chain',slot:'power',pts:120000,d:'Spins around you and smashes what it meets.'},
+ {id:'blast',n:'Flame blast',slot:'power',pts:175000,d:'A roaring cone of fire.'},
+ {id:'thunder',n:'Thunder strike',slot:'power',pts:250000,d:'Lightning finds the next five dangers.'},
+ {id:'laser',n:'Laser beam',slot:'power',pts:350000,d:'Burns a line to the horizon.'},
+ {id:'brimstone',n:'Fire and brimstone',slot:'power',pts:500000,d:'Meteors rain on the road ahead.'},
  {id:'goldband',n:'Golden headband',slot:'band',usd:1,look:()=>({band:hsl(44,96,54+9*sin(time*5)),band2:'#c98a05'})},
  {id:'rainbow',n:'Rainbow headband',slot:'band',usd:2,look:()=>({band:hsl(time*110%360,88,52),band2:hsl((time*110+70)%360,88,48)})},
  {id:'flame',n:'Flame headband',slot:'band',usd:2,look:()=>({band:hsl(14+16*sin(time*13),98,52),band2:'#ffb01f',fx:'embers'})},
@@ -592,7 +593,7 @@ function stepTails(dt){
 /* ---------- crash: the skeleton goes limp and tumbles down the line ---------- */
 const BONES=[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[1,7],[7,8],[1,9],[9,10]];
 function crash(pit){
- if(P.dead)return;P.dead=true;P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();
+ if(P.dead)return;P.dead=true;if(!bot&&mode==='play'){lives--;showLives()}P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();
  const v=P.vx;P.atk=null;P.rag=P.J.map((j,i)=>({x:j.x,y:j.y,vx:pit?v*.75:rnd(.1,.55)*v+(i<2?v*.35:0),vy:pit?-P.vy*.3+60:-rnd(180,420)}));
  P.len=BONES.map(([a,b])=>hypot(P.J[a].x-P.J[b].x,P.J[a].y-P.J[b].y)||1);
  for(let i=0;i<14;i++)puff(P.x,ground(P.x)-P.y-30,rnd(-200,260),rnd(-260,60));
@@ -1055,13 +1056,16 @@ $('ay').addEventListener('click',()=>{if($('ay').dataset.k==='share'){asked.shar
 function showPower(){const id=power(),t=SHOP.find(t=>t.id===id);$('pwr').hidden=!id;if(!id)return;$('pwr').firstChild.textContent='F: '+t.n;powerIcon($('padF').querySelector('canvas'),id)}
 function showCharge(){$('pwr').lastChild.firstChild.style.transform=`scaleX(${charge})`;$('padF').firstChild.style.setProperty('--c',charge*100+'%');for(const i of['pwr','padF'])$(i).classList.toggle('full',charge>=1)}
 function showNext(){const l=MOVES.filter(m=>m.learn<=level),m=l[P.mi%l.length];$('mv').textContent=m.n+', '+m.s}
-function play(from=1){audio();if(from<2)cp={level:1,score:0,food:0};reset(false,from);score=cp.score;banked=floor(score);food=cp.food;asking=null;trying=null;perks();if(PERKS.clone)fx.clone=1e6;keys.left=keys.right=0;mode='play';pads(true);document.documentElement.classList.remove('over');document.documentElement.classList.add('playing');for(const i of['menu','over','paused'])$(i).hidden=true;$('hud').classList.remove('off');$('pause').hidden=false;$('best').textContent=best?'Best '+best.toLocaleString():'';showNext();document.activeElement?.blur()}
+function play(from){audio();if(!from||lives<1)lives=LIVES;from=from||1;showLives();if(from<2)cp={level:1,score:0,food:0};reset(false,from);score=cp.score;banked=floor(score);food=cp.food;asking=null;trying=null;perks();if(PERKS.clone)fx.clone=1e6;keys.left=keys.right=0;mode='play';pads(true);document.documentElement.classList.remove('over');document.documentElement.classList.add('playing');for(const i of['menu','over','paused'])$(i).hidden=true;$('hud').classList.remove('off');$('pause').hidden=false;$('best').textContent=best?'Best '+best.toLocaleString():'';showNext();document.activeElement?.blur()}
 function gameOver(){mode='over';document.documentElement.classList.replace('playing','over');saveGhost(false);const won=bank();const pct=Math.round(clamp((P.x-levelX0)/(speedOf(level)*LEVEL_SECONDS),0,1)*100),s=floor(score),top=s>best&&best>0;if(s>best){best=s;store.set('best',s)}
- $('ot').textContent=top?'New best run':P.why==='ink'?'Swallowed whole':'Down, not out';$('os').textContent=(P.why==='ink'?'The ink caught you. ':P.why==='pit'?'Mind the gap. ':P.why==='foe'?'Cut down in a sword fight. ':'')+`${s.toLocaleString()} points, ${pct}% through level ${level}. Best ${best.toLocaleString()}.`+(won?` You banked ${won.toLocaleString()} to spend in the shop.`:'');
+ $('ot').textContent=!lives?'Out of lives':top?'New best run':P.why==='ink'?'Swallowed whole':'Down, not out';$('os').textContent=(P.why==='ink'?'The ink caught you. ':P.why==='pit'?'Mind the gap. ':P.why==='foe'?'Cut down in a sword fight. ':'')+`${s.toLocaleString()} points, ${pct}% through level ${level}. Best ${best.toLocaleString()}.`+(lives?` ${lives} ${lives>1?'lives':'life'} left.`:' That was your last life, so you start again at level 1. Your items and shop points are safe.')+(won?` You banked ${won.toLocaleString()} to spend in the shop.`:'');
  social(`I scored ${s.toLocaleString()} and reached level ${level} in Ninjako, the stick ninja game by @dellverli. Beat that.`);
- $('again').textContent=level>1?'Retry level '+level:'Run again';$('fresh').hidden=level<2;pads(false);
+ $('again').textContent=level>1?'Retry level '+level:'Run again';$('fresh').hidden=level<2||!lives;if(!lives){cp={level:1,score:0,food:0};$('again').textContent='Start again'}pads(false);
  $('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now();lbRunOver(s,level)}
 let overAt=0;
+/* ---------- lives: the fifth fall sends you back to level 1. Points in the bag, items and bests are kept. ---------- */
+const LIVES=5;let lives=LIVES;
+function showLives(){$('lives').setAttribute('aria-label',`${lives} of ${LIVES} lives left`);$('lives').innerHTML=Array.from({length:LIVES},(_,i)=>`<svg viewBox="0 0 24 24" stroke="#121212" stroke-width="2"${i<lives?'':' class="gone"'}><path d="M4 9L0.8 5.5M4 10L0.8 12.5" stroke="#e0202b" stroke-width="3" stroke-linecap="round"/><circle cx="13" cy="12" r="9" fill="#121212"/><path d="M4.6 8.5h16.8v4H4.2z" fill="#e0202b" stroke="none"/></svg>`).join('')}
 const keys={left:0,right:0};                      // each holds the time it was pressed, so the latest one wins
 const steer=()=>{if(P&&!bot&&!duel)P.go=keys.right>keys.left?1:keys.left?-1:0};
 const pads=on=>{for(const i of['padL','padR','padS','padK'])$(i).classList.toggle('live',on);$('padF').classList.toggle('live',on&&!!power());showPower();for(const b of document.querySelectorAll('.pad b'))b.classList.remove('on')};
@@ -1082,7 +1086,7 @@ addEventListener('keydown',e=>{if($('tip').open||$('board').open)return;       /
  if(side){if(mode==='play')e.preventDefault();if(!e.repeat){keys[side]=e.timeStamp||1;steer()}return}
  if(mode==='play'){if(up||dn)e.preventDefault();if(!e.repeat){if(up)jump();if(dn)duck(true)}return}
  if(/^(A|BUTTON)$/.test(document.activeElement?.tagName)||k!=='Space'||e.repeat)return;
- e.preventDefault();if(mode==='pause')pause(false);else if(mode==='menu'||performance.now()-overAt>450)play(mode==='over'?cp.level:1);
+ e.preventDefault();if(mode==='pause')pause(false);else if(mode==='menu'||performance.now()-overAt>450)play(mode==='over'?cp.level:0);
 });
 addEventListener('keyup',e=>{const k=e.code;if(k==='ArrowLeft')keys.left=0;if(k==='ArrowRight')keys.right=0;steer();if(k==='ArrowDown')if(!bot)duck(false)});
 // On-screen arrows. A thumb can roll from one to the other without lifting.
