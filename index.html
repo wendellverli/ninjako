@@ -59,6 +59,7 @@ button.soc{cursor:pointer}
 .it button,.it a{margin-top:auto;width:100%;min-height:44px;display:grid;place-items:center;border:2.5px solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);font:400 14px/1.1 "Potta One",cursive;text-decoration:none;transform:translateY(3px)}
 .it .buy{background:var(--ink);color:#fff}.it button:disabled{border-color:#12121240;color:#5c5c5c;background:#f3f1ed;cursor:default}
 .it b+*{margin-top:8px}.it b+small{margin:3px 0 8px}
+#deal{display:grid;gap:6px;margin:0 0 14px}#deal small{font-size:14px;text-align:center}
 #redeem{display:flex;gap:8px;margin-top:10px}#redeem input{flex:1;min-height:46px;border:2.5px solid var(--ink);border-radius:23px;padding:0 16px;font:700 16px/1 "Zen Kaku Gothic New",sans-serif;text-transform:uppercase;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text}
 @media(max-aspect-ratio:1/1){#shop{inset:auto 0 0 0;width:auto;height:60%;border-radius:22px 22px 0 0;border-width:3px 0 0}}
 #tip{width:min(460px,100vw - 20px);height:min(840px,100dvh - 20px);max-width:none;max-height:none;margin:auto;padding:0;border:3px solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);overflow:hidden}
@@ -248,7 +249,7 @@ function stepObs(dt){
 }
 
 /* ---------- shop: 10 things to earn with points, 10 premium looks ----------
-   Premium things only change looks. To put one on sale: make a Ko-fi shop item whose thank-you message holds its
+   Premium things only change looks. To put one on sale: make a Ko-fi shop item that delivers the PDF with its
    unlock code, then paste that item's link in SALE below. While a link is empty the shop says "Coming soon".
    HASH holds fingerprints of the codes, never the codes. */
 const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
@@ -274,7 +275,7 @@ const SHOP=[
  {id:'cape',n:'Shadow cape',slot:'body',usd:2,look:()=>({body:'cape'})},
  {id:'dragon',n:'Dragon aura',slot:'trail',usd:3,look:()=>({trail:'dragon'})}];
 const BUNDLE_USD=10;
-const SALE={goldband:'',rainbow:'',flame:'',crimson:'',bolt:'',fox:'',oni:'',armor:'',cape:'',dragon:'',bundle:''};
+const SALE={goldband:'',rainbow:'',flame:'',crimson:'',bolt:'',fox:'',oni:'',armor:'',cape:'',dragon:'',bundle:'https://ko-fi.com/s/ae95a3c50f'};
 const HASH={"goldband":"7b9134edf2ca2c86ee63bf975ab30b52e43d9db8cea380638eca9a2145eb3436","rainbow":"d33344ab7a85ef19414803bb18f8a36f8c105c22dec304a0219a2a79c691c713","flame":"ec89ffff3cbed9d4f0ebe3deb3797cf558492c98f6d044037663209d51b5a457","crimson":"e25a20040773c48c0b392774eee08f5bd382d4ffbe4061f51bfa9fcb1f7c2a4a","bolt":"6abb0e52933201f71c11800d45783aaf3028e41ac1c36d2b0ffa853b0c71c571","fox":"f462ac36dc3a23af16b18fe3f9b3cc3abfb4a705a18cc138e883fd4e0cbef092","oni":"938ad410ccbe190a8dcb6190ea5058ed4cebece4a00433cb79cbfdca439fefaa","armor":"0ce6d7bbc71b733b6179cd74aeedff69a0a2983a107a817bb9f5d04c95207315","cape":"f6119da4510ae4edfe3295d710afa38edbfaed7e36783579372f9e337eb58f01","dragon":"ed4824a650c3cf41a27c12710b793f537375075b268f96b91e95680241cc28bd","bundle":"3de5810ef52897a22412031787835a891bd523dde9a122bd2dc4c10ca6edff51"};
 let bag={pts:0,own:[],eq:{},off:[]},trying=null,banked=0;
 try{const b=JSON.parse(store.get('bag'));if(b&&Array.isArray(b.own))bag={...bag,...b}}catch{}
@@ -857,12 +858,12 @@ function shelf(){
   const own=owns(t.id),on=t.slot==='perk'?own&&!bag.off.includes(t.id):own&&bag.eq[t.slot]===t.id;let b;
   if(own)b=`<button data-do="wear">${t.slot==='perk'?(on?'Turn off':'Turn on'):on?'Take off':'Wear'}</button>`;
   else if(t.pts)b=bag.pts>=t.pts?`<button class="buy" data-do="buy">${t.pts.toLocaleString()} points</button>`:`<button disabled>${t.pts.toLocaleString()} points</button>`;
-  else b=SALE[t.id]?`<a class="buy" target="_blank" rel="noopener" href="${SALE[t.id]}">$${t.usd} on Ko-fi</a>`:`<button disabled>$${t.usd}, coming soon</button>`;
+  else b=SALE[t.id]?`<a class="buy" target="_blank" rel="noopener" href="${SALE[t.id]}">$${t.usd} on Ko-fi</a>`:SALE.bundle?`<a target="_blank" rel="noopener" href="${SALE.bundle}">In the $${BUNDLE_USD} bundle</a>`:`<button disabled>$${t.usd}, coming soon</button>`;
   return`<div class="it${on?' on':''}${trying===t?' try':''}" data-id="${t.id}">${t.slot==='perk'?`<svg viewBox="0 0 24 24" width="88" height="88" style="padding:18px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[t.id]}</svg>`:'<canvas></canvas>'}<b>${t.n}</b>${t.d?`<small>${t.d}</small>`:''}${b}</div>`};
  const top=$('shelf').scrollTop;
  $('shelf').innerHTML=`<h3>Earn with points</h3><p>Everything you score goes into your bag. Tap a look to try it on.</p><div class="grid">${SHOP.filter(t=>t.pts).map(card).join('')}</div>
- <h3>Premium</h3><p>Looks only, so scores stay fair.${SALE.bundle?` <a target="_blank" rel="noopener" href="${SALE.bundle}">Get all 10 for $${BUNDLE_USD}</a>.`:` All 10 together will be $${BUNDLE_USD}.`}</p><div class="grid">${PREMIUM.map(card).join('')}</div>`
- +(onSale?'<h3>Unlock code</h3><p id="cmsg">Bought something on Ko-fi? Enter the code from your receipt. It stays in this browser.</p><form id="redeem"><input id="code" autocomplete="off" aria-label="Unlock code" placeholder="XXXX-XXXX-XXXX"><button class="soc">Unlock</button></form>':'');
+ <h3>Premium</h3><p>Looks only, so scores stay fair.${SALE.bundle?'':` All 10 together will be $${BUNDLE_USD}.`}</p>${SALE.bundle&&!PREMIUM.every(t=>owns(t.id))?`<div id="deal"><a class="go" target="_blank" rel="noopener" href="${SALE.bundle}">Get all 10 for $${BUNDLE_USD}</a><small>Opens Ko-fi. You get a PDF with your unlock code, then enter it below.</small></div>`:''}<div class="grid">${PREMIUM.map(card).join('')}</div>`
+ +(onSale?'<h3>Unlock code</h3><p id="cmsg">Bought something on Ko-fi? Enter the code from the PDF you got there. Looks stay in this browser, so keep the code for your other devices.</p><form id="redeem"><input id="code" autocomplete="off" aria-label="Unlock code" placeholder="XXXX-XXXX-XXXX"><button class="soc">Unlock</button></form>':'');
  for(const el of document.querySelectorAll('.it')){const t=SHOP.find(t=>t.id===el.dataset.id),cv=el.querySelector('canvas');if(cv)thumb(cv,t)}
  $('shelf').scrollTop=top;
  $('redeem')?.addEventListener('submit',e=>{e.preventDefault();redeem($('code').value)});
@@ -871,7 +872,7 @@ const PREMIUM=SHOP.filter(t=>t.usd);
 async function redeem(text){
  const code=text.toUpperCase().replace(/[^A-Z0-9]/g,'');let hit='';
  try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ninjako:'+code)),h=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');hit=Object.keys(HASH).find(k=>HASH[k]===h)||''}catch{$('cmsg').textContent='This browser can\'t check codes. Try a current version of Chrome, Safari or Firefox.';return}
- if(!hit){$('cmsg').textContent='That code doesn\'t match. Check it against your Ko-fi receipt.';return}
+ if(!hit){$('cmsg').textContent='That code doesn\'t match. Check it against the PDF from Ko-fi.';return}
  const got=hit==='bundle'?PREMIUM.map(t=>t.id):[hit];for(const id of got)if(!owns(id))bag.own.push(id);
  const t=SHOP.find(t=>t.id===got[0]);if(hit!=='bundle')bag.eq[t.slot]=t.id;keep();shelf();$('cmsg').textContent=hit==='bundle'?'All 10 premium looks are yours. Thank you!':t.n+' unlocked. Thank you!'}
 function openShop(){shopFrom=mode;reset(true);mode='shop';trying=null;for(const i of['menu','over'])$(i).hidden=true;$('hud').classList.add('off');$('shop').hidden=false;$('tools').hidden=true;shelf();$('shelf').scrollTop=0}
