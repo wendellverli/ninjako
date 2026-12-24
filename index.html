@@ -291,7 +291,7 @@ const target=()=>duel?duel.o:boss&&boss.ph!=='in'?boss.o:null;
 function startBoss(){
  const tier=level/5-1,K=BOSSES[tier%2],x=gates[0].x-150;
  boss={...K,tier,x,hp:6,max:6,hearts:(tier?tier>1?3:4:5)+(PERKS.guard?1:0),ph:'in',t:0,n:0,round:0,haz:[],tips:{},list:[],inv:0,o:{x,boss:1,big:1,z:K.z,dx:0,oy:-900,act:null,hx:x+260,hy:-560,open:0}};
- cp={level,score,food,boss:1};store.set('metBoss','1');ink=P.x-INK_LAG;snd.gong();stepBoss(0)}
+ cp={level,score,food,boss:1};ink=P.x-INK_LAG;snd.gong();stepBoss(0)}
 function toBoss(){ // after a loss you start again in front of the boss
  fromBoss=true;ghost=null;P.x=P.far=gates[0].x-900;P.skill=P.x;ink=P.x-INK_LAG;cam.x=P.x;cam.y=ground(P.x);generate();obs=obs.filter(o=>o.x>gates[0].x);items=[];signs=[];joints();initTails()}
 const EASY=[['wave','high'],['rain','wave','high'],['wave2','rain','high']];     // the very first boss
@@ -1377,7 +1377,8 @@ function drillOver(won){
  $('ot').textContent=won?'Boss beaten':'So close';$('os').textContent=won?'You took down the Ink Lord. Now do it in a real run.':'The Ink Lord still stands. Practice costs no lives, so go again.';
  social('I am practising against the Ink Lord in Ninjako, the stick ninja game by @dellverli. Can you beat him?');
  $('again').textContent=won?'Fight him again':'Try again';$('fresh').hidden=false;$('fresh').textContent='Back to the main game';pads(false);$('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now()}
-if(/[?&#]boss\b/.test(location.href)||store.get('metBoss')||store.get(gkey(5)))$('drill').hidden=false;$('drill').onclick=playDrill;
+const PRACTICE=false;                             // Dell's private copy only: players meet the boss at the end of level 5
+if(PRACTICE){$('drill').hidden=false;$('drill').onclick=playDrill}else $('drill').remove();
 const retry=()=>drill?playDrill():daily?playDaily():play(cp.level);
 function showStreak(){const n=streakNow();for(const b of document.querySelectorAll('.daily'))b.textContent=n>1?`Daily challenge, day ${n}`:'Daily challenge'}
 function dailyOver(s){ // the first finish of the day keeps the streak alive and pays a bonus
