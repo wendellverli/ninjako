@@ -71,12 +71,12 @@ button.soc{cursor:pointer}.daily{margin-top:10px;border-color:var(--red)}
 #board{width:min(460px,100vw - 20px);height:min(720px,100dvh - 20px);max-width:none;max-height:none;margin:auto;padding:0;border:3px solid var(--ink);border-radius:22px;background:#fff;color:var(--ink);overflow:hidden}
 #board[open]{display:flex;flex-direction:column}#board::backdrop{background:#121212b3}
 #board header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;border-bottom:3px solid var(--ink)}#board h2{font-size:22px}
-#bbody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 16px}#bbody p{margin:6px 0 12px}#bgate{text-align:center;padding:24px 8px}
+#bbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:12px 16px 16px}#bbody p{margin:6px 0 12px}#bfol{text-align:center;border:2.5px solid var(--red);border-radius:16px;padding:10px 12px 4px;margin:0 0 10px}#bfol p{margin:0 0 8px}#bfol .go{min-height:46px}
 #blist{list-style:none;margin:0;padding:0;font-variant-numeric:tabular-nums}#blist li{display:grid;grid-template-columns:2.4em 1fr auto;gap:8px;align-items:baseline;padding:8px 6px;border-bottom:2px solid #12121218}
 #blist li b{font:400 18px/1.2 "Potta One",cursive}#blist li span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700}#blist li small{font-weight:500;font-size:13px;margin-left:6px}#blist li.me{background:var(--ink);color:#fff;border-radius:10px}
 #btabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 10px}#btabs button{justify-content:center}#btabs [aria-pressed=true]{background:var(--ink);color:#fff}
 #bname{display:flex;gap:8px;margin:0 0 6px}#bname input{flex:1;min-height:46px;border:2.5px solid var(--ink);border-radius:23px;padding:0 16px;font:700 16px/1 "Zen Kaku Gothic New",sans-serif;background:#fff;color:var(--ink);-webkit-user-select:text;user-select:text}
-#rank{font-weight:700}.card #rank{margin-top:-8px}#board.gate{height:fit-content}#board.gate .row{display:none}#over .soc{padding:4px 16px}@media(max-height:480px){#over{width:min(640px,100vw - 32px)}#over .row{margin-top:8px}#over p{max-width:none}}
+#rank{font-weight:700}.card #rank{margin-top:-8px}#over .soc{padding:4px 16px}@media(max-height:480px){#over{width:min(640px,100vw - 32px)}#over .row{margin-top:8px}#over p{max-width:none}}
 button.txt{background:none;border:0}
 .pad{position:fixed;bottom:var(--b);display:none;gap:10px;z-index:3;touch-action:none}
 #padL{left:var(--l)}#padR{right:var(--r)}
@@ -99,6 +99,14 @@ button.txt{background:none;border:0}
 .card p{margin:8px 0 16px}
 @media(max-width:480px){.go{font-size:16px!important;padding:6px 20px}}
 @media(max-height:480px){.panel{padding-top:20px}h1{font-size:44px}.card{padding:12px 16px 8px}h2{font-size:28px}.panel p{margin:4px 0 10px}}
+/* On phones every pop-up fills the screen. --t and --b keep things clear of the notch and the home bar. */
+@media(max-width:600px),(max-height:480px){
+.card,#over{inset:0;transform:none;width:auto;border:0;border-radius:0;padding:var(--t) var(--r) var(--b) var(--l);overflow-y:auto;overscroll-behavior:contain;pointer-events:auto}
+.card::before,.card::after{content:"";margin:auto}
+#shop:not(.peek),#tip,#board{inset:0;width:100%;height:100%;height:100dvh;margin:0;border:0;border-radius:0}
+#shop:not(.peek) header,#tip header,#board header{flex:none;padding:var(--t) var(--r) 10px var(--l)}
+#shelf,#bbody{padding-left:var(--l);padding-right:var(--r);padding-bottom:calc(var(--b) + 8px)}#tipout{padding-bottom:var(--b)}
+}
 </style></head><body>
 <div id="stage"><canvas id="c" role="img" aria-label="A stick figure ninja with a red headband running along a drawn line"></canvas></div>
 <div id="hud" class="off">
@@ -130,8 +138,7 @@ button.txt{background:none;border:0}
 <dialog id="tip" aria-labelledby="tiph"><header><h2 id="tiph">Support the game</h2><button id="tipx" class="soc">Close</button></header>
 <div id="tipbox"><p id="tipmsg">Loading Ko-fi…</p></div><a id="tipout" class="txt" target="_blank" rel="noopener">Open on Ko-fi instead</a></dialog>
 <dialog id="board" aria-labelledby="bh"><header><h2 id="bh">World ranking</h2><button id="bx" class="soc">Close</button></header>
-<div id="bbody"><div id="bgate"><p>Ninjako is made by @dellverli. Follow on X for new levels and updates.</p><a id="bfollow" class="go" target="_blank" rel="noopener" href="https://x.com/intent/follow?screen_name=dellverli">Follow on X</a><br><button id="bskip" class="txt">Skip to the ranking</button></div>
-<div id="bmain"><div id="btabs"><button class="soc" data-t="day" aria-pressed="false">Today</button><button class="soc" data-t="all" aria-pressed="true">All time</button></div><form id="bname"><input id="bnick" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your ninja name" placeholder="Your ninja name"><button class="soc">Compete</button></form><p id="bmsg" role="status"></p><ol id="blist"></ol></div><div class="row"></div></div></dialog>
+<div id="bbody"><div id="bmain"><div id="btabs"><button class="soc" data-t="day" aria-pressed="false">Today</button><button class="soc" data-t="all" aria-pressed="true">All time</button></div><form id="bname"><input id="bnick" maxlength="16" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your ninja name" placeholder="Your ninja name"><button class="soc">Compete</button></form><p id="bmsg" role="status">Loading scores…</p><div id="bfol" hidden><p>Follow @dellverli on X for new levels and updates?</p><a id="bfollow" class="go" target="_blank" rel="noopener" href="https://x.com/intent/follow?screen_name=dellverli">Follow on X</a> <button id="bskip" class="txt">No thanks</button></div><ol id="blist"></ol></div><div class="row"></div></div></dialog>
 <div id="tools">
  <button id="pause" aria-label="Pause" hidden><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
  <button id="mute" aria-label="Sound" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path id="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></svg></button>
@@ -1235,6 +1242,7 @@ function thumb(cv,t){ // draws the ninja wearing one thing
  ctx=main;[tails,P.J,P.face,trying]=old;dress()}
 let shopFrom='menu';
 function shelf(){
+ $('shop').classList.toggle('peek',!!trying);     // on phones the shop fills the screen, and makes room while you try something on
  $('bagpts').textContent=bag.pts.toLocaleString()+' points';
  const onSale=PREMIUM.some(t=>SALE[t.id])||SALE.bundle,card=t=>{
   const own=owns(t.id),on=t.slot==='perk'?own&&!bag.off.includes(t.id):own&&bag.eq[t.slot]===t.id;let b;
@@ -1260,7 +1268,7 @@ async function redeem(text){
  const got=hit==='bundle'?SHOP.map(t=>t.id):[hit];if(hit==='bundle')unlockAll();for(const id of got)if(!owns(id))bag.own.push(id);
  const t=SHOP.find(t=>t.id===got[0]);if(hit!=='bundle')bag.eq[t.slot]=t.id;keep();shelf();$('cmsg').textContent=hit==='bundle'?'Everything in the shop is yours. Thank you!':t.n+' unlocked. Thank you!'}
 function openShop(){shopFrom=mode;reset(true);mode='shop';trying=null;for(const i of['menu','over'])$(i).hidden=true;$('hud').classList.add('off');$('shop').hidden=false;$('tools').hidden=true;shelf();$('shelf').scrollTop=0}
-function closeShop(){trying=null;$('shop').hidden=true;$('tools').hidden=false;mode=shopFrom;$(shopFrom).hidden=false;overAt=performance.now()}
+function closeShop(){trying=null;$('shop').classList.remove('peek');$('shop').hidden=true;$('tools').hidden=false;mode=shopFrom;$(shopFrom).hidden=false;overAt=performance.now()}
 $('shelf').addEventListener('click',e=>{const el=e.target.closest('.it');if(!el||e.target.closest('a'))return;const t=SHOP.find(t=>t.id===el.dataset.id),act=e.target.closest('button:not(:disabled)')?.dataset.do;audio();
  if(act==='buy'&&bag.pts>=t.pts&&!owns(t.id)){bag.pts-=t.pts;bag.own.push(t.id);if(t.slot!=='perk')bag.eq[t.slot]=t.id;trying=null;keep()}
  else if(act==='wear'){if(t.slot==='perk')bag.off=bag.off.includes(t.id)?bag.off.filter(i=>i!==t.id):[...bag.off,t.id];else bag.eq[t.slot]=bag.eq[t.slot]===t.id?'':t.id;trying=null;keep()}
@@ -1284,8 +1292,8 @@ $('tipx').onclick=()=>$('tip').close();$('tip').addEventListener('click',e=>{if(
 
 /* ---------- world ranking ----------
    Scores live in Firebase (Firestore). The key is a public project id, not a secret; firestore.rules is what guards the data.
-   With an empty project the ranking stays hidden. FOLLOW_FIRST shows a skippable follow prompt once, before the ranking opens. The game never waits for any of this. */
-const LB={project:'ninjako-5fc49',key:'AIzaSyDndRv0jloL9psJyd4NB0yqh6j9ZjQU5tY'},FOLLOW_FIRST=true;
+   With an empty project the ranking stays hidden. Anyone can read the ranking. FOLLOW_ASK suggests following once, after a player picks a name; they can say no. The game never waits for any of this. */
+const LB={project:'ninjako-5fc49',key:'AIzaSyDndRv0jloL9psJyd4NB0yqh6j9ZjQU5tY'},FOLLOW_ASK=true;
 const LB_ON=!!LB.project&&CAN_EMBED;
 let lbBusy=null;
 const lbJSON=k=>{try{return JSON.parse(store.get(k))}catch{return null}},lbSet=(k,v)=>store.set(k,JSON.stringify(v));
@@ -1297,7 +1305,8 @@ function lbKeep(b){if(b.day)lbSet('lbDay',{day:b.day,run:b.run,sent:b.sent});els
 // lbUser: anonymous player id
 let lbUser=lbJSON('lbUser'),lbName=store.get('lbName')||'',lbToken=null;
 async function lbCall(url,body,auth){
- const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),signal:AbortSignal.timeout?.(9000)});
+ const stop=new AbortController(),timer=setTimeout(()=>stop.abort(),9000);
+ const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json',...(auth?{Authorization:'Bearer '+auth}:{})},body:JSON.stringify(body),signal:stop.signal}).finally(()=>clearTimeout(timer));
  const d=await r.json().catch(()=>null);if(!r.ok){const e=new Error(d?.error?.message||'HTTP '+r.status);e.code=r.status;throw e}return d}
 const LB_DOCS=`projects/${LB.project}/databases/(default)/documents`,lbUrl=(m,b)=>`https://firestore.googleapis.com/v1/${LB_DOCS+(b?.day?'/daily/'+b.day:'')}:${m}`;
 async function lbLogin(){
@@ -1314,38 +1323,36 @@ async function lbPost(b){ // sends the best run, if the server doesn't have it y
   await lbCall(lbUrl('commit'),{writes:[{update:{name:LB_DOCS+(b.day?'/daily/'+b.day:'')+'/scores/'+lbUser.id,fields:{name:{stringValue:run.n},score:{integerValue:String(run.s)},level:{integerValue:String(run.l)}}},updateTransforms:[{fieldPath:'at',setToServerValue:'REQUEST_TIME'}]}]},t);
   b.sent=run;lbKeep(b);b.at=0})();
  try{await job}finally{if(lbBusy===job)lbBusy=null}}
-async function lbRank(b){const s=b.sent.s,d=await lbCall(lbUrl('runAggregationQuery',b),{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'score'},op:'GREATER_THAN',value:{integerValue:String(s)}}}},aggregations:[{alias:'n',count:{}}]}});return+d[0].result.aggregateFields.n.integerValue+1}
+async function lbRank(b,s){const d=await lbCall(lbUrl('runAggregationQuery',b),{structuredAggregationQuery:{structuredQuery:{from:[{collectionId:'scores'}],where:{fieldFilter:{field:{fieldPath:'score'},op:'GREATER_THAN',value:{integerValue:String(s)}}}},aggregations:[{alias:'n',count:{}}]}});return+d[0].result.aggregateFields.n.integerValue+1}
 async function lbTop(b){if(b.rows&&Date.now()-b.at<60000)return b.rows;
  const d=await lbCall(lbUrl('runQuery',b),{structuredQuery:{from:[{collectionId:'scores'}],orderBy:[{field:{fieldPath:'score'},direction:'DESCENDING'}],limit:25}});
  b.rows=d.filter(r=>r.document).map(r=>{const f=r.document.fields;return{id:r.document.name.split('/').pop(),n:f.name.stringValue,s:+f.score.integerValue,l:+f.level.integerValue}});b.at=Date.now();return b.rows}
-const lbOpen=()=>!FOLLOW_FIRST||store.get('followed')==='1';
 function lbItem(place,r,me){const li=document.createElement('li'),b=document.createElement('b'),n=document.createElement('span'),l=document.createElement('small'),p=document.createElement('b');b.textContent=place;n.textContent=r.n;l.textContent='level '+r.l;n.append(l);p.textContent=r.s.toLocaleString();li.className=me?'me':'';li.append(b,n,p);return li}
 let lbTurn=0;
 async function lbShow(){
- $('board').classList.toggle('gate',!lbOpen());$('bgate').hidden=lbOpen();$('bmain').hidden=!lbOpen();if(!lbOpen())return;
  const b=lbBoard(),turn=++lbTurn,here=()=>turn===lbTurn,msg=t=>{if(here())$('bmsg').textContent=t};
  for(const t of $('btabs').children)t.setAttribute('aria-pressed',t.dataset.t===lbTab);
  $('bnick').value=$('bnick').value||lbName;$('bname').querySelector('button').textContent=lbName?'Rename':'Compete';
  $('blist').replaceChildren();msg('Loading scores…');
  let refused=false;try{await lbPost(b)}catch(e){refused=e.code===403}
  try{const rows=await lbTop(b),i=rows.findIndex(r=>r.id===lbUser?.id),l=rows.map((r,j)=>lbItem(j+1,r,j===i));
-  if(i<0&&b.sent)l.push(lbItem(await lbRank(b),b.sent,true));
+  const mine=b.sent||b.run&&{n:'You, not posted yet',s:b.run.s,l:b.run.l};if(i<0&&mine)l.push(lbItem(await lbRank(b,mine.s),mine,true));
   if(here())$('blist').replaceChildren(...l);
-  msg(refused?'That name or score wasn\'t accepted. Try another name, or wait a few seconds.':!lbName?'Pick a nickname to compete. Everyone can see it, so don\'t use your real name.':!b.run?(b.day?'Play today\'s daily challenge to post a score here.':'Finish a run to post your first score.'):lbDue(b)?'Your score hasn\'t been posted yet. It will be sent again after your next run.':b.day?'Your best daily run counts. A new board starts at midnight UTC.':'Only your best run counts.')}
+  msg(refused?'That name or score wasn\'t accepted. Try another name, or wait a few seconds.':!lbName?(b.run?`Your best is ${b.run.s.toLocaleString()} points. Pick`:'Pick')+' a nickname to compete. Everyone can see it, so don\'t use your real name.':!b.run?(b.day?'Play today\'s daily challenge to post a score here.':'Finish a run to post your first score.'):lbDue(b)?'Your score hasn\'t been posted yet. It will be sent again after your next run.':b.day?'Your best daily run counts. A new board starts at midnight UTC.':'Only your best run counts.')}
  catch{msg('The ranking isn\'t loading right now. You can keep playing, and your best run will be sent later.')}
- return refused}
+ $('bfol').hidden=!FOLLOW_ASK||!lbName||refused||store.get('followed')==='1';return refused}
 function openBoard(){if(!LB_ON||!$('board').showModal)return;lbTab=mode==='over'&&daily?'day':'all';$('board').showModal();lbShow()}
 for(const t of $('btabs').children)t.onclick=()=>{lbTab=t.dataset.t;lbShow()};
 async function lbOver(b,s,l){
  const out=$('rank');out.hidden=true;if(!LB_ON||s<1)return;
  if(!b.run||s>b.run.s){b.run={s,l};lbKeep(b)}
- if(!lbName||!lbOpen())return;const at=overAt;
- try{await lbPost(b);if(!b.sent)return;const r=await lbRank(b);if(at===overAt){out.textContent=`You're number ${r.toLocaleString()} in the world${b.day?' today':''}.`;out.hidden=false}}catch{}}
+ const at=overAt,when=b.day?' today':'';
+ try{await lbPost(b);const mine=b.sent||b.run,r=(await lbRank(b,mine.s)).toLocaleString();if(at!==overAt)return;
+  out.textContent=b.sent?`You're number ${r} in the world${when}.`:`Your best${when} would be number ${r} in the world. Open Ranking to post it.`;out.hidden=false}catch{}}
 const lbDailyOver=(day,s,l)=>lbOver(lbToday(day),s,l); // after every daily run; day is like '20261223'
 const lbRunOver=(s,l)=>lbOver(lbAll,s,l);              // after every other run
 for(const b of document.querySelectorAll('.world')){b.hidden=!LB_ON;b.onclick=openBoard}
-$('bfollow').addEventListener('click',()=>{store.set('followed','1');setTimeout(()=>lbShow(),600)});
-$('bskip').onclick=()=>{store.set('followed','1');lbShow()};
+for(const i of['bfollow','bskip'])$(i).addEventListener('click',()=>{store.set('followed','1');$('bfol').hidden=true});
 $('bx').onclick=()=>$('board').close();$('board').addEventListener('click',e=>{if(e.target===$('board'))$('board').close()});
 $('bname').addEventListener('submit',e=>{e.preventDefault();const n=$('bnick').value.trim().replace(/\s+/g,' ');
  if(!/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,14}[A-Za-z0-9]$/.test(n)){$('bmsg').textContent='Use 3 to 16 letters and numbers. Spaces, dots, dashes and underscores can go in the middle.';return}
