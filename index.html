@@ -108,7 +108,7 @@ button.txt{background:none;border:0}
  <h1>Ninjako</h1>
  <p id="how"></p>
  <div class="duo"><button id="start" class="go">Start running</button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
- <button class="soc daily">Daily challenge</button>
+ <button class="soc daily">Daily challenge</button><button id="drill" class="soc" style="margin-top:12px" hidden>Practise the boss</button>
  <div class="row"></div>
 </div>
 <div id="over" class="panel card" hidden>
@@ -290,15 +290,24 @@ let noBoss=false,boss=null,bossDone=false,fromBoss=false;
 const target=()=>duel?duel.o:boss&&boss.ph!=='in'?boss.o:null;
 function startBoss(){
  const tier=level/5-1,K=BOSSES[tier%2],x=gates[0].x-150;
- boss={...K,tier,x,hp:6,max:6,hearts:(tier?3:4)+(PERKS.guard?1:0),ph:'in',t:0,n:0,round:0,haz:[],tips:{},list:[],inv:0,o:{x,boss:1,big:1,z:K.z,dx:0,oy:-900,act:null,hx:x+260,hy:-560,open:0}};
- cp={level,score,food,boss:1};ink=P.x-INK_LAG;snd.gong();stepBoss(0)}
+ boss={...K,tier,x,hp:6,max:6,hearts:(tier?tier>1?3:4:5)+(PERKS.guard?1:0),ph:'in',t:0,n:0,round:0,haz:[],tips:{},list:[],inv:0,o:{x,boss:1,big:1,z:K.z,dx:0,oy:-900,act:null,hx:x+260,hy:-560,open:0}};
+ cp={level,score,food,boss:1};store.set('metBoss','1');ink=P.x-INK_LAG;snd.gong();stepBoss(0)}
 function toBoss(){ // after a loss you start again in front of the boss
- fromBoss=true;ghost=null;P.x=P.far=gates[0].x-900;P.skill=P.x;ink=P.x-INK_LAG;cam.x=P.x;cam.y=ground(P.x);P.moved=true;generate();obs=obs.filter(o=>o.x>gates[0].x);items=[];signs=[];joints();initTails()}
-const bossRoll=()=>ROUNDS[min(boss.round+min(boss.tier,1),3)];
+ fromBoss=true;ghost=null;P.x=P.far=gates[0].x-900;P.skill=P.x;ink=P.x-INK_LAG;cam.x=P.x;cam.y=ground(P.x);generate();obs=obs.filter(o=>o.x>gates[0].x);items=[];signs=[];joints();initTails()}
+const EASY=[['wave','high'],['rain','wave','high'],['wave2','rain','high']];     // the very first boss
+const bossRoll=()=>boss.tier?ROUNDS[min(boss.round+1,3)]:EASY[min(boss.round,2)];
+const nextStop=hp=>max(0,(Math.ceil(hp/2)-1)*2);                                 // health left after the exchange now due
+// Slashing the boss while it still attacks chips its health. Enough chips tire it early.
+function chip(){
+ const b=boss,d=b.x-P.x;if(b.ph==='in'||b.ph==='open'||b.ph==='stun'||P.dir<0)return;
+ if(d>310){if(!(b.far>time)){b.far=time+1.6;pop('Get closer',P.x,ground(P.x)-150,22)}return}
+ const stop=nextStop(b.hp)+.5;b.hp=max(stop,b.hp-(b.tier?.1:.16));b.flash=.08;if(!snd.clash())snd.boom();const x=b.x-95,y=ground(P.x)-P.y-62;sparks(x,y,14);splash(x,y,5);score+=5;freeze=.03;
+ pop(b.hp<=stop?'It\'s tired!':'Hit!',x,y-60,b.hp<=stop?30:20);if(b.hp<=stop){b.ph='open';b.t=0;b.haz=[];b.list=[]}}
 function stepBoss(dt){
- const b=boss,o=b.o,fast=1+.1*min(b.tier,5)+.06*b.round,g=ground(b.x);b.t+=dt;b.inv=max(0,b.inv-dt);
- if(!duel){P.x=clamp(P.x,b.x-640,b.x-150);if(P.x===b.x-640||P.x===b.x-150)P.vx=0}
- if(b.ph==='in'){
+ const b=boss,o=b.o;o.hp=b.hp;const fast=(b.tier?1:.85)+.1*min(b.tier,5)+.06*b.round,g=ground(b.x);b.t+=dt;b.inv=max(0,b.inv-dt);
+ if(!duel){P.x=clamp(P.x,b.x-640,b.x-235);if(P.x===b.x-640||P.x===b.x-235)P.vx=0}
+ if(P.dead){o.act='guard';o.open=0}
+ else if(b.ph==='in'){
   if(b.k==='lord'){o.oy=-900*(1-min(1,b.t/.75)**2);o.act=b.t<.75?'wA':b.t<1.5?'S':'guard';if(b.t>.75&&!b.boomed){b.boomed=1;fx.shake=calm?0:1.2;snd.boom();snd.cut();for(let i=0;i<26;i++)puff(b.x+rnd(-90,90),g,rnd(-420,420),rnd(-260,-20),rnd(5,14))}}
   else{o.open=b.t>.9&&b.t<1.7?1:0;if(b.t>.9&&!b.boomed){b.boomed=1;fx.shake=calm?0:1.2;snd.roar()}}
   if(b.t>1&&!b.named){b.named=1;pop(b.name,b.x-250,g-330,46,1.7)}
@@ -308,15 +317,16 @@ function stepBoss(dt){
  }else if(b.ph==='atk'){
   while(b.list[0]&&b.t>=b.list[0][0]){const k=b.list.shift()[1],v=(430+22*b.round)*(1+.09*min(b.tier,5));o.act={wave:'S',high:'D',rain:'A'}[k];b.last=b.t;snd.swing();fx.shake=calm?0:max(fx.shake,.4);
    if(k==='rain'){const n=3+min(2,b.tier+(b.round>1?1:0)),c=P.x;for(let i=0;i<n;i++)b.haz.push({k,x:clamp(c+[0,-128,128,-256,256][i]+(i?rnd(-12,12):0),b.x-655,b.x-120),t:-.95/fast-(i?.12*i:0),w:33})}
-   else b.haz.push({k,x:b.x-(b.k==='lord'?150:120),v,t:0,w:k==='wave'?20:18})}
+   else b.haz.push({k,x:b.x-70,v,t:0,w:k==='wave'?20:18})}
   const nx=b.list[0];if(nx&&b.t>b.last+.3)o.act={wave:'wS',high:'wD',rain:'wA'}[nx[1]];
   if(!nx&&b.t>b.last+.35)o.act='guard';if(b.t>b.last+.45)o.open=0;
   if(!nx&&!b.haz.some(h=>h.x>P.x-40&&h.t<.3)&&b.t>b.last+.5){b.ph='gap';b.t=0}
  }else if(b.ph==='open'){o.act='hurt';o.open=0;if(!b.haz.length&&P.ground&&!pw&&b.t>.3){
-   const n=min(3+b.round+min(b.tier,2),6);o.seq=Array.from({length:n},()=>'ASD'[floor(rnd(3))]).join('');b.ph='duel';pop(b.hp<=2?'Finish it!':'Strike now!',b.x-215,g-235,36,1);P.vx=0;P.go=0;ghosts.push({J:P.J,l:.5,f:P.face});startDuel(o)}
+   const n=b.tier?min(3+b.round+min(b.tier,2),6):3+(b.round>1?1:0);o.seq=Array.from({length:n},()=>'ASD'[floor(rnd(3))]).join('');b.ph='duel';0;P.vx=0;P.go=0;ghosts.push({J:P.J,l:.5,f:P.face});startDuel(o)}
  }else if(b.ph==='stun'){o.act='hurt';if(b.t>1){b.ph='open';b.t=.2}}
  // a super power thrown at the boss takes the place of one exchange
- if(pw&&!duel&&!pw.boss&&pw.t>.55&&b.ph!=='in'){pw.boss=1;b.haz=[];b.list=[];if(b.hp>2)b.hp-=2;b.ph='stun';b.t=0;b.flash=.2;boom(b.x-10,g-120,190,HUE[pw.id]);splash(b.x-20,g-130,24,1.2);score+=60*multi()}
+ if(pw&&!duel&&!P.dead&&!pw.boss&&pw.t>.55&&b.ph!=='in'){pw.boss=1;b.haz=[];b.list=[];if(b.hp>2)b.hp=nextStop(b.hp);b.ph='stun';b.t=0;b.flash=.2;boom(b.x-10,g-120,190,HUE[pw.id]);splash(b.x-20,g-130,24,1.2);score+=60*multi()}
+ if(!P.dead&&!duel&&(b.t>12||b.ph==='duel')){b.ph='gap';b.t=0;b.n=0;b.haz=[];b.list=[]}
  b.flash=max(0,(b.flash||0)-dt);
  for(const h of b.haz){h.t+=dt;if(h.v&&!duel){h.x-=h.v*dt;if(h.k==='wave'&&rnd()<dt*40)puff(h.x+20,ground(h.x),rnd(20,90),rnd(-120,-20),rnd(2,6))}
   if(h.k==='rain'&&h.t>=0&&!h.hit){h.hit=1;snd.smash();fx.shake=calm?0:max(fx.shake,.35);if(b.k==='dragon')sparks(h.x,ground(h.x)-20,8)}
@@ -336,7 +346,7 @@ function stepBoss(dt){
   const X=o.hx,Y=g+o.hy,m=(x,y)=>({x:X+x,y:Y+y});o.J=[m(0,-10),m(-30,-10),m(-10,0),m(-30,30),m(0,60),m(0,30),m(0,60),m(0,0),m(0,0),m(0,0),m(0,0)];o.bt=m(0,0)}
  if(o.dx&&!duel)o.dx*=exp(-dt*6);
 }
-function bossRound(d){const b=boss;b.hp-=2;b.flash=.2;d.cut=1;d.ring=0;d.rx=d.o.J[2].x;d.punch=1;fx.shake=calm?0:1;snd.cut();snd.boom();const x=d.rx,y=ground(d.o.x)-90;splash(x,y,30,1.3);sparks(x,y,26);score+=100*multi();style(2);pop('Clean hit +'+100*multi(),P.x,ground(P.x)-190,26,1.1)}
+function bossRound(d){const b=boss;b.hp=nextStop(b.hp);b.flash=.2;freeze=.1;d.cut=1;d.ring=0;d.rx=d.o.J[2].x;d.punch=1;fx.shake=calm?0:1;snd.cut();snd.boom();const x=d.rx,y=ground(d.o.x)-90;splash(x,y,30,1.3);sparks(x,y,26);score+=100*multi();style(2);pop('Boss hit! '+(b.hp>2?'Two more':'One more'),b.x-190,ground(P.x)-250,40,1.5)}
 function leapBack(){const b=boss;b.ph='gap';b.t=-.55;b.n=0;b.round++;b.o.act='guard';b.o.dx=0;b.inv=1;P.vx=-760;P.vy=JUMP*.8;P.ground=false;P.jumps=1;P.air=MOVES[1];P.at=0;P.aT=2*P.vy/G;P.rf=0;P.rt=-TAU;setSt('air');snd.jump(-1)}
 function stepObs(dt){
  for(const o of obs){if(o.dead)continue;
@@ -393,7 +403,7 @@ function perks(){for(const k in PERKS)PERKS[k]=!daily&&owns(k)&&!bag.off.include
 const PLAIN={band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:'',bolt:0};
 function dress(){Object.assign(LOOK,PLAIN);for(const slot of['band','blade','head','body','trail']){const id=trying&&trying.slot===slot?trying.id:owns(bag.eq[slot])?bag.eq[slot]:'';const t=id&&SHOP.find(t=>t.id===id);if(t)Object.assign(LOOK,t.look())}}
 // Points you score go into the bag, once each.
-function bank(){const n=max(0,floor(score)-banked);banked=max(banked,floor(score));bag.pts+=n;keep();return n}
+function bank(){if(drill)return 0;const n=max(0,floor(score)-banked);banked=max(banked,floor(score));bag.pts+=n;keep();return n}
 function trail(dt){ // what the ninja leaves behind while moving
  const h=P.J[2],b=()=>P.J[floor(rnd(11))],go=!P.dead&&P.sp>60;
  if(LOOK.fx==='embers'&&rnd()<dt*26){const t=tails[0].at(-1);parts.push({x:t.x,y:t.y,vx:P.vx*.3,vy:rnd(-90,-20),l:.45,m:.45,r:rnd(2,5),c:rnd()<.5?'#ff5a1f':'#ffc02e'})}
@@ -591,20 +601,21 @@ function stepFoe(o,dt){
  if(P.x>o.x-REACH){P.x=o.x-REACH;P.vx=min(P.vx,0);if(P.ground)startDuel(o)}
 }
 function startDuel(o){
- duel={o,i:0,ph:'in',t:0,guard:o.boss?boss.hearts:heartsOf(level)+(PERKS.guard?1:0),win:o.first?1e9:o.boss?max(1.25,winOf(level)*1.1):winOf(level)*(o.big?.92:1),pose:'guard',bars:0,stop:0,punch:0,bad:0};
+ if(P.dead)return;
+ duel={o,i:0,ph:'in',t:0,guard:o.boss?boss.hearts:heartsOf(level)+(PERKS.guard?1:0),win:o.first?1e9:o.boss?max(1.25,winOf(level)*1.1)*(boss.tier?1:1.45):winOf(level)*(o.big?.92:1),pose:'guard',bars:0,stop:0,punch:0,bad:0};
  P.vx=0;P.sp=0;P.go=0;P.dir=1;P.slide=0;P.hold=false;P.buf=0;P.rot=0;P.atk=null;P.st='idle';o.near=true;o.act='guard';snd.draw();
  document.documentElement.classList.add('duel');document.documentElement.classList.toggle('dodge',/[UV]/.test(o.seq));if(o.t)pop(foeName(o.t)+'!',o.x-20,ground(o.x)-(o.t==='brute'?250:210),26,1);
  if(o.big&&!o.boss)pop('Captain!',o.x-20,ground(o.x)-210,26,1);
 }
-function endDuel(){const o=duel.o;duel=null;document.documentElement.classList.remove('duel','fin');P.snap=P.pose.slice();P.st='idle';P.stT=0;steer();if(o.boss){if(o.dead){boss=null;bossDone=true;ink=P.x-INK_LAG}else leapBack()}}
+function endDuel(){const o=duel.o;duel=null;document.documentElement.classList.remove('duel','fin');P.snap=P.pose.slice();P.st='idle';P.stT=0;steer();if(o.boss){if(o.dead){boss=null;bossDone=true;ink=P.x-INK_LAG;if(drill)drillOver(true)}else leapBack()}}
 function strike(k){
  if(mode!=='play'&&mode!=='t'&&mode!=='shop'||P.dead)return;
  if(!duel){ // a free swing: cuts wood, lanterns and flying stars in front of you
-  if(P.atk||P.cool>0||P.st==='slide')return;P.atk={k,t:0};P.cool=.6;slash(k,P.x,ground(P.x)-P.y,P.dir,1);snd.swing();if(!bot)cutAhead();return}
+  if(P.atk||P.cool>0||P.st==='slide')return;P.atk={k,t:0};P.cool=boss?.42:.6;slash(k,P.x,ground(P.x)-P.y,P.dir,boss?1.6:1);snd.swing();if(boss)chip();else if(!bot)cutAhead();return}
  const d=duel;if(d.ph==='fin'||d.ph==='pow'||d.ph==='bk')return;
  if(d.ph==='hurt'||d.ph==='dodge'){d.buf=k;return}                     // pressed while reeling: kept for when you recover
  if(d.o.seq[d.i]!==k){ // a wrong letter never costs a heart. From level 3 it costs a little time.
-  if(d.ph==='act'&&d.t<.16)return;d.bad=.3;snd.dull();if(level>2&&d.ph==='ask')d.t+=d.win*.15;return}
+  if(d.ph==='act'&&d.t<.16)return;d.bad=.3;snd.dull();if(level>2&&d.ph==='ask'&&!(d.o.boss&&!boss.tier))d.t+=d.win*.15;return}
  if(d.ph==='act'&&!d.landed)land();
  if(k==='U'||k==='V'){d.i++;d.ph='dodge';d.t=0;d.pose='d'+k;d.o.act=k==='U'?'S':'D';snd.swing();if(k==='U')snd.jump(1);return}
  if(d.ph==='ask'&&d.t<.5)d.fast=(d.fast||0)+1;
@@ -701,7 +712,7 @@ function stepTails(dt){
 /* ---------- crash: the skeleton goes limp and tumbles down the line ---------- */
 const BONES=[[0,1],[1,2],[2,3],[3,4],[2,5],[5,6],[1,7],[7,8],[1,9],[9,10]];
 function crash(pit){
- if(P.dead)return;P.dead=true;if(!bot&&mode==='play'&&!daily){lives--;showLives()}P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();say('hurt');
+ if(P.dead)return;P.dead=true;if(!bot&&mode==='play'&&!daily&&!drill){lives--;showLives()}P.why=pit||'hit';if(pit!=='pit')pit=0;overT=0;freeze=pit?0:.09;fx.shake=calm?0:1;snd.hit();say('hurt');
  const v=P.vx;P.atk=null;P.rag=P.J.map((j,i)=>({x:j.x,y:j.y,vx:pit?v*.75:rnd(.1,.55)*v+(i<2?v*.35:0),vy:pit?-P.vy*.3+60:-rnd(180,420)}));
  P.len=BONES.map(([a,b])=>hypot(P.J[a].x-P.J[b].x,P.J[a].y-P.J[b].y)||1);
  for(let i=0;i<14;i++)puff(P.x,ground(P.x)-P.y-30,rnd(-200,260),rnd(-260,60));
@@ -789,7 +800,7 @@ function judge(){
 const RATE=1/15,gkey=n=>'ghost'+COURSE+'.'+n;
 function loadGhost(n){if(daily)return null;try{const g=JSON.parse(store.get(gkey(n)));return g&&g.f?.length>3?g:null}catch{return null}}
 function record(dt){if(bot||!P.moved||boss||fromBoss)return;lt+=dt;recT-=dt;if(recT<=0){recT+=RATE;const gy=ground(P.x);rec.push([Math.round(P.x-levelX0),P.face,...P.J.flatMap(j=>[Math.round(j.x-P.x),Math.round(j.y-gy)])])}}
-function saveGhost(done){if(daily||rec.length<8)return false;const x=P.x-levelX0,g=ghost,better=!g||(done&&!g.done)||(done&&g.done?lt<g.t:!done&&!g.done&&x>g.x);
+function saveGhost(done){if(daily||drill||rec.length<8)return false;const x=P.x-levelX0,g=ghost,better=!g||(done&&!g.done)||(done&&g.done?lt<g.t:!done&&!g.done&&x>g.x);
  if(better)store.set(gkey(level),JSON.stringify({done,t:+lt.toFixed(2),x:Math.round(x),f:rec}));return better}
 function ghostAt(){const q=lt/RATE,i=floor(q),a=ghost.f[i],b=ghost.f[i+1];if(!a||!b)return null;const t=q-i,v=k=>mix(a[k],b[k],t),x=levelX0+v(0),gy=ground(x);
  return{face:a[1],x,J:P.pose&&Array.from({length:11},(_,k)=>({x:x+v(2+k*2),y:gy+v(3+k*2)}))}}
@@ -836,7 +847,7 @@ function drive(){                       // plays the game behind the menu
 /* ---------- drawing ---------- */
 function banner(x,y,h,z,f){ctx.strokeStyle=INK;ctx.lineWidth=3*z/3;line(x,y,x+f*6,y-h);ctx.stroke();ctx.beginPath();const n=8,w=i=>sin(time*5+i*.8+x)*5*i/n;ctx.moveTo(x+f*6,y-h);for(let i=0;i<=n;i++)ctx.lineTo(x+f*6+i*7,y-h+w(i));for(let i=n;i>=0;i--)ctx.lineTo(x+f*4+i*7,y-h*.45+w(i)+(i===n?0:i%2*3));ctx.closePath();ctx.fillStyle=RED;ctx.fill();ctx.lineWidth=2.5;ctx.stroke();ctx.fillStyle='#fff';disc(x+f*5+28,y-h*.74+w(4),11);ctx.fill()}
 function drawLord(o,tilt){
- const J=o.J,z=o.z,n=J[1],q=J[2],c=lerpP(q,n,.84);banner(n.x+16,n.y+40,190,z,1);banner(n.x+34,n.y+50,150,z,1.6);
+ const J=o.J,z=o.z,n=J[1],q=J[2],c=lerpP(q,n,.84);if(!(o.hp<=4))banner(n.x+16,n.y+40,190,z,1);if(!(o.hp<=2))banner(n.x+34,n.y+50,150,z,1.6); // it loses a war banner with every exchange
  // ragged war cape
  ctx.beginPath();ctx.moveTo(n.x-6,n.y+4);for(let i=0;i<=6;i++){const u=i/6;ctx.lineTo(n.x+18+u*54+sin(time*3+i)*4,min(max(J[4].y,J[6].y)-4,n.y+20+u*150+(i%2?-12:8)))}for(let i=5;i>=0;i--){const u=i/5;ctx.lineTo(q.x+u*52+sin(time*3+i)*4,min(max(J[4].y,J[6].y)-4,q.y+20+u*36+(i%2?10:-8)))}ctx.closePath();ctx.fillStyle='#4a0d14';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.stroke();
  figure(J,-1,true,{tip:o.bt,foe:1,big:1,z,far:'#2b2226',sash:RED});
@@ -844,6 +855,7 @@ function drawLord(o,tilt){
  const plate=(x,y,a,w,k)=>{ctx.save();ctx.translate(x,y);ctx.rotate(a);for(let i=k-1;i>=0;i--){ctx.beginPath();ctx.moveTo(-w-i*2,-8+i*11);ctx.quadraticCurveTo(0,-20+i*11,w+i*2,-8+i*11);ctx.lineTo(w+2+i*2,6+i*11);ctx.quadraticCurveTo(0,-5+i*11,-w-2-i*2,6+i*11);ctx.closePath();ctx.fillStyle=i%2?'#8e1019':RED;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=2.6;ctx.stroke();ctx.strokeStyle='#f2b71c';ctx.lineWidth=2;for(const v of[-.5,0,.5]){line(v*w,-9+i*11,v*w,-1+i*11);ctx.stroke()}}ctx.restore()};
  const el=J[7],a=atan2(el.y-c.y,el.x-c.x)-PI/2;plate(c.x-4,c.y+2,a*.75,21,4);
  const m=lerpP(q,n,.12),t=atan2(n.x-q.x,-(n.y-q.y));for(const v of[-15,15]){plate(m.x+v,m.y+18,t*.5+v*-.012,13,3)}
+ if(o.hp<=4){ctx.lineCap='round';for(let i=0;i<(o.hp<=2?3:1);i++){const x=c.x+[-4,10,-16][i],y=c.y+[34,58,70][i];for(const[w,k]of[[9,INK],[4,'#fff']]){ctx.strokeStyle=k;ctx.lineWidth=w;line(x-22,y-14,x+20,y+15);ctx.stroke()}}}
  const h=J[0];ctx.fillStyle='#ff3b1f';ctx.globalAlpha=.5+.3*sin(time*7);disc(h.x-15,h.y+4,9);ctx.fill();ctx.globalAlpha=1}
 function drawDragon(o,bx,g,fall=0){
  const hx=o.hx,hy=g+o.hy,A=[hx+56,hy+4],B=[hx+250,hy+70-o.hy*.12],C=[bx-330,g-470],D=[bx+190,g-820],N=44,pts=[];
@@ -867,10 +879,18 @@ function drawDragon(o,bx,g,fall=0){
  ctx.fillStyle='#ffd84a';ctx.beginPath();ctx.moveTo(-22,-18);ctx.quadraticCurveTo(-4,-32,10,-20);ctx.quadraticCurveTo(-6,-10,-22,-18);ctx.fill();ctx.fillStyle=RED;ctx.beginPath();ctx.ellipse(-8,-20,3,6,0,0,TAU);ctx.fill();ctx.strokeStyle=RED;ctx.lineWidth=5;line(-26,-26,-4,-35,16,-28);ctx.stroke();ctx.fillStyle=RED;disc(-76,-20,3.4);ctx.fill();
  ctx.strokeStyle=RED;ctx.lineWidth=3.5;for(const k of[0,1]){ctx.beginPath();ctx.moveTo(-74,-12+k*8);ctx.bezierCurveTo(-112,-24+k*26+sin(time*4+k)*9,-96,20+k*20,-128,18+k*24+sin(time*3.4+k)*14);ctx.stroke()}
  ctx.restore()}
+// A white flash. Never use ctx.filter for this: it costs a full-screen pass per stroke and froze the game for seconds.
+let spare=null;
+function flashed(paint){
+ const c=main.canvas;spare=spare||document.createElement('canvas').getContext('2d');if(spare.canvas.width!==c.width||spare.canvas.height!==c.height){spare.canvas.width=c.width;spare.canvas.height=c.height}
+ const was=ctx,m=was.getTransform();spare.setTransform(1,0,0,1,0,0);spare.globalCompositeOperation='source-over';spare.globalAlpha=1;spare.clearRect(0,0,c.width,c.height);spare.setTransform(m);
+ ctx=spare;try{paint()}finally{ctx=was}
+ spare.setTransform(1,0,0,1,0,0);spare.globalAlpha=.72;spare.globalCompositeOperation='source-atop';spare.fillStyle='#fff';spare.fillRect(0,0,c.width,c.height);
+ was.save();was.setTransform(1,0,0,1,0,0);was.globalAlpha=1;was.drawImage(spare.canvas,0,0);was.restore()}
 function drawBoss(){
  const b=boss;if(!b)return;const g=ground(b.x),drag=b.k==='dragon';
  for(const h of b.haz)if(h.k==='rain'&&h.t<.2){const y=ground(h.x),u=clamp(1+h.t/.9,0,1);ctx.strokeStyle=RED;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(h.x,y+3,h.w+8,10,0,0,TAU);ctx.stroke();ctx.fillStyle='#e0202b';ctx.globalAlpha=.25+.45*u;ctx.beginPath();ctx.ellipse(h.x,y+3,(h.w+8)*u,10*u,0,0,TAU);ctx.fill();ctx.globalAlpha=.16;ctx.fillRect(h.x-h.w,y-900,h.w*2,900);ctx.globalAlpha=1}
- if(!b.o.dead){if(b.flash>0)ctx.filter='invert(1)';drag?drawDragon(b.o,b.x,g):drawLord(b.o);ctx.filter='none'}
+ if(!b.o.dead){const paint=()=>drag?drawDragon(b.o,b.x,g):drawLord(b.o);b.flash>0?flashed(paint):paint()}
  for(const h of b.haz){const y=ground(h.x);
   if(h.k==='wave'){if(drag){for(const[k,c]of[[1,HUE.blast[0]],[.7,HUE.blast[1]],[.4,HUE.blast[2]]]){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(h.x-30*k,y+3);for(const[x,t]of[[-22,38],[-6,64],[12,48],[34,30],[60,14]])ctx.quadraticCurveTo(h.x+(x-10)*k,y-t*k*.4,h.x+(x+sin(time*26+x)*5)*k,y-t*k*(1+.14*sin(time*31+x)));ctx.lineTo(h.x+70*k,y+3);ctx.fill()}}
    else{ctx.save();ctx.translate(h.x,y);for(const[k,c]of[[1,INK],[.72,RED],[.4,'#fff']]){ctx.beginPath();ctx.moveTo(74*k,3);ctx.quadraticCurveTo(26*k,-14*k,6*k,-50*k);ctx.quadraticCurveTo(-22*k,-60*k,-34*k,-34*k);ctx.quadraticCurveTo(-14*k,-42*k,-14*k,-22*k);ctx.quadraticCurveTo(-16*k,-6*k,-28*k,3);ctx.closePath();ctx.fillStyle=c;ctx.fill()}ctx.restore()}}
@@ -882,10 +902,12 @@ function hearts(n,x0,y){for(let i=0;i<n;i++){const x=x0-(n-1)*8+i*16;ctx.beginPa
 function bossBar(){ // name and health across the top of the screen
  const b=boss;if(!b||b.ph==='in'||duel&&(duel.ph==='fin'||duel.ph==='pow')||P.dead)return;ctx.setTransform(DPR,0,0,DPR,0,0);const w=min(420,W*(W<H?.86:.4)),x=(W-w)/2,y=W<H?min(215,H*.27):H<420?46:54;b.show=mix(b.show??b.max,b.hp,.12);
  ctx.textAlign='center';ctx.lineJoin='round';ctx.font=(H<420?16:20)+'px "Potta One"';ctx.lineWidth=5;ctx.strokeStyle=pal.sky;ctx.fillStyle=INK;ctx.strokeText(b.name,W/2,y-8);ctx.fillText(b.name,W/2,y-8);
- ctx.fillStyle=INK;ctx.beginPath();ctx.roundRect(x,y,w,15,8);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(x+3,y+3,w-6,9,5);ctx.fill();ctx.fillStyle=RED;const f=(w-6)*clamp(b.show/6,0,1);if(f>2){ctx.beginPath();ctx.roundRect(x+3,y+3,f,9,5);ctx.fill()}ctx.fillStyle=INK;for(const u of[1/3,2/3])ctx.fillRect(x+3+(w-6)*u-1.5,y+3,3,9)}
+ ctx.fillStyle=INK;ctx.beginPath();ctx.roundRect(x,y,w,15,8);ctx.fill();ctx.fillStyle='#fff';ctx.beginPath();ctx.roundRect(x+3,y+3,w-6,9,5);ctx.fill();ctx.fillStyle=RED;const f=(w-6)*clamp(b.show/6,0,1);if(f>2){ctx.beginPath();ctx.roundRect(x+3,y+3,f,9,5);ctx.fill()}ctx.fillStyle=INK;for(const u of[1/3,2/3])ctx.fillRect(x+3+(w-6)*u-1.5,y+3,3,9);
+ const go=b.ph==='open'||b.ph==='stun'||b.ph==='duel',t=go?(b.hp<=2?'FINISH IT! ':'STRIKE NOW! ')+(touch?'Tap':'Press')+' the letters':b.ph==='wind'||b.ph==='atk'?TIPS[(b.list[0]||[0,b.haz.at(-1)?.k])[1]]||'Dodge':touch?'Dodge, or slash with the sword':'Dodge, or slash with A, S, D',z=(go?(W<700?19:27)*(1+.05*sin(time*12)):W<700?14:17),yy=y+(go?44:38);
+ ctx.font=z+'px "Potta One"';const tw=ctx.measureText(t).width+z*1.3;ctx.fillStyle=go?RED:'#fff';ctx.strokeStyle=INK;ctx.lineWidth=3;ctx.beginPath();ctx.roundRect(W/2-tw/2,yy-z*.95,tw,z*1.75,z*.9);ctx.fill();ctx.stroke();ctx.fillStyle=go?'#fff':INK;ctx.fillText(t,W/2,yy+z*.3)}
 
 const main=$('c').getContext('2d');let ctx=main;
-function size(){DPR=min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;$('c').width=W*DPR;$('c').height=H*DPR}
+let sharp=2;function size(){DPR=min(devicePixelRatio||1,sharp);W=innerWidth;H=innerHeight;$('c').width=W*DPR;$('c').height=H*DPR}
 const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 function colors(){const t=smooth(themeT);for(const k of['sky','far','mid','prop','ground','sun']){const a=rgb(themeA[k]),b=rgb(themeB[k]);pal[k]=`rgb(${a.map((v,i)=>mix(v,b[i],t)|0)})`}}
 const line=(...p)=>{ctx.beginPath();ctx.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1])};
@@ -1022,11 +1044,11 @@ function drawHusk(h){
 }
 function drawArcs(){for(let i=1;i<arcs.length;i++){const u=arcs[i-1],v=arcs[i];if(u.gap||v.gap||u.f!==v.f||hypot(u.b.x-v.b.x,u.b.y-v.b.y)>150)continue;ctx.globalAlpha=clamp(v.l/.13,0,1)*.9;const a=lerpP(u.a,u.b,.45),b=lerpP(v.a,v.b,.45);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(u.b.x,u.b.y);ctx.lineTo(v.b.x,v.b.y);ctx.lineTo(b.x,b.y);ctx.closePath();ctx.fillStyle=v.f?INK:LOOK.arc;ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=2.5;line(u.b.x,u.b.y,v.b.x,v.b.y);ctx.stroke()}ctx.globalAlpha=1}
 function drawPrompt(){ // the letters to press, with the time left as a ring on the current one
- const d=duel;if(!d||d.ph==='fin'||d.ph==='pow'||d.ph==='bk')return;const q=d.o.seq,n=q.length,w=36,x0=(P.x+d.o.x)/2+8-(n-1)*w/2,y=ground(P.x)-158-(d.o.big?14:d.o.t==='brute'?42:0);ctx.textAlign='center';ctx.lineJoin='round';
+ const d=duel;if(!d||d.ph==='fin'||d.ph==='pow'||d.ph==='bk')return;const q=d.o.seq,n=q.length,w=36,x0=(P.x+d.o.x)/2+8-(n-1)*w/2,y=ground(P.x)-158-(d.o.big?14:d.o.t==='brute'?42:0);ctx.textAlign='center';ctx.lineJoin='round';const cx=(P.x+d.o.x)/2+8,z=d.o.boss?W<H?1.15:1.5:1;ctx.save();ctx.translate(cx,y);ctx.scale(z,z);ctx.translate(-cx,-y);
  for(let i=0;i<n;i++){const now=i===d.i,x=x0+i*w+(now&&d.bad?sin(d.bad*70)*5:0),k=now?18:13,done=i<d.i;ctx.beginPath();ctx.roundRect(x-k,y-k,k*2,k*2,k*.45);ctx.fillStyle=done?INK:now?(i===n-1?RED:'#fff'):'#ffffffb0';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=now?3.2:2;ctx.stroke();
   ctx.fillStyle=done||now&&i===n-1?'#fff':INK;ctx.font=(now?25:16)+'px "Potta One"';if(d.o.t==='shade'&&i>d.i)ctx.fillText('?',x,y+6);else if(q[i]==='U'||q[i]==='V'){const v=(q[i]==='U'?-1:1)*(now?1:.68);if(now){ctx.save();ctx.fillStyle='#f2b71c';ctx.beginPath();ctx.roundRect(x-k+2,y-k+2,k*2-4,k*2-4,k*.36);ctx.fill();ctx.restore()}ctx.beginPath();ctx.moveTo(x,y+10*v);ctx.lineTo(x-9*abs(v),y);ctx.lineTo(x-3.5*abs(v),y);ctx.lineTo(x-3.5*abs(v),y-9*v);ctx.lineTo(x+3.5*abs(v),y-9*v);ctx.lineTo(x+3.5*abs(v),y);ctx.lineTo(x+9*abs(v),y);ctx.closePath();ctx.fill()}else ctx.fillText(q[i],x,y+(now?9:6));
   if(now&&d.ph==='ask'&&!d.o.first){const u=1-d.t/d.win;ctx.fillStyle=INK;ctx.fillRect(x-24,y+k+7,48,7);ctx.fillStyle=u<.35?RED:'#fff';ctx.fillRect(x-22,y+k+9,44*max(0,u),3)}}
- if(!d.o.first)hearts(d.guard,P.x,ground(P.x)-108);
+ ctx.restore();if(!d.o.first)hearts(d.guard,P.x,ground(P.x)-108);
  if(d.o.first&&d.i<q.length){ctx.font='19px "Potta One"';ctx.lineWidth=5;ctx.strokeStyle=pal.sky;ctx.fillStyle=INK;const a=[(touch?'Tap ':'Press ')+q[d.i]+' to '+({A:'cut upward',S:'sweep low',D:'lunge'})[q[d.i]],(P.x+d.o.x)/2+8,y-38];ctx.strokeText(...a);ctx.fillText(...a)}
 }
 function drawTails(){tails.forEach((t,j)=>{const w=i=>(3.6-j*.6)*(1-.45*i/t.length),n=i=>{const a=t[max(0,i-1)],b=t[min(t.length-1,i+1)],d=hypot(b.x-a.x,b.y-a.y)||1;return[-(b.y-a.y)/d*w(i),(b.x-a.x)/d*w(i)]};
@@ -1344,15 +1366,25 @@ function showCharge(){$('pwr').lastChild.firstChild.style.transform=`scaleX(${ch
 function showNext(){const l=MOVES.filter(m=>m.learn<=level),m=l[P.mi%l.length];$('mv').textContent=m.n+', '+m.s}
 let streak={last:'',n:0,best:0};try{streak={...streak,...JSON.parse(store.get('daily'))}}catch{}
 const yesterday=()=>dayKey(Date.now()-864e5),streakNow=()=>streak.last===dayKey()||streak.last===yesterday()?streak.n:0;
-function playDaily(){if(!daily)mainRun={cp,lives};daily=dayKey();cp={level:DAY1,score:0,food:0};play(DAY1)}
+function playDaily(){if(drill)leaveDrill();if(!daily)mainRun={cp,lives};daily=dayKey();cp={level:DAY1,score:0,food:0};play(DAY1)}
 function leaveDaily(){daily='';({cp,lives}=mainRun);mainRun=null}
-const retry=()=>daily?playDaily():play(cp.level);
+/* ---------- boss practice: straight to the first boss. No lives, points or ranking involved. ---------- */
+let drill=null;
+function playDrill(){if(!drill)drill={cp,lives};cp={level:5,score:0,food:0,boss:1};lives=LIVES;play(5)}
+function leaveDrill(){({cp,lives}=drill);drill=null}
+function drillOver(won){
+ mode='over';hush();fx1(won?'start':'fall');keys.left=keys.right=0;P.go=0;document.documentElement.classList.replace('playing','over');for(const b of document.querySelectorAll('#over .daily'))b.hidden=true;$('rank').hidden=true;
+ $('ot').textContent=won?'Boss beaten':'So close';$('os').textContent=won?'You took down the Ink Lord. Now do it in a real run.':'The Ink Lord still stands. Practice costs no lives, so go again.';
+ social('I am practising against the Ink Lord in Ninjako, the stick ninja game by @dellverli. Can you beat him?');
+ $('again').textContent=won?'Fight him again':'Try again';$('fresh').hidden=false;$('fresh').textContent='Back to the main game';pads(false);$('over').hidden=false;$('pause').hidden=true;overT=0;overAt=performance.now()}
+if(/[?&#]boss\b/.test(location.href)||store.get('metBoss')||store.get(gkey(5)))$('drill').hidden=false;$('drill').onclick=playDrill;
+const retry=()=>drill?playDrill():daily?playDaily():play(cp.level);
 function showStreak(){const n=streakNow();for(const b of document.querySelectorAll('.daily'))b.textContent=n>1?`Daily challenge, day ${n}`:'Daily challenge'}
 function dailyOver(s){ // the first finish of the day keeps the streak alive and pays a bonus
  let bonus=0;if(streak.last!==daily){streak={last:daily,n:streak.last===dayKey(Date.parse(daily.replace(/(....)(..)(..)/,'$1-$2-$3'))-864e5)?streak.n+1:1,best:0};bonus=500*min(streak.n,7);bag.pts+=bonus;keep()}
  const top=s>streak.best;if(top)streak.best=s;store.set('daily',JSON.stringify(streak));showStreak();return{bonus,top}}
 function play(from){audio();hush();const opening=mode!=='over'||!daily&&(lives<1||lives===LIVES);if(!daily&&(!from||lives<1))lives=LIVES;from=from||1;showLives();$('lives').hidden=!!daily;if(from<2&&!daily)cp={level:1,score:0,food:0};reset(false,from);score=cp.score;banked=floor(score);food=cp.food;if(cp.boss&&!daily)toBoss();asking=null;trying=null;perks();if(PERKS.clone)fx.clone=1e6;keys.left=keys.right=0;mode='play';if(opening&&!fx1('start')){fxWait.k='start';fxWait.till=performance.now()+1500}pads(true);document.documentElement.classList.remove('over');document.documentElement.classList.add('playing');for(const i of['menu','over','paused'])$(i).hidden=true;$('hud').classList.remove('off');$('pause').hidden=false;{const b=daily?streak.last===daily?streak.best:0:best;$('best').textContent=b?(daily?'Today ':'Best ')+b.toLocaleString():''}showNext();document.activeElement?.blur()}
-function gameOver(){mode='over';hush();fx1(daily||lives?'fall':'over');document.documentElement.classList.replace('playing','over');saveGhost(false);const won=bank();const pct=Math.round(clamp((P.x-levelX0)/(speedOf(level)*LEVEL_SECONDS),0,1)*100),s=floor(score),top=!daily&&s>best&&best>0;for(const b of document.querySelectorAll('#over .daily'))b.hidden=!!daily;if(daily)return dailyEnd(s,won);if(s>best){best=s;store.set('best',s)}
+function gameOver(){if(drill)return drillOver(false);mode='over';hush();fx1(daily||lives?'fall':'over');document.documentElement.classList.replace('playing','over');saveGhost(false);const won=bank();const pct=Math.round(clamp((P.x-levelX0)/(speedOf(level)*LEVEL_SECONDS),0,1)*100),s=floor(score),top=!daily&&s>best&&best>0;for(const b of document.querySelectorAll('#over .daily'))b.hidden=!!daily;if(daily)return dailyEnd(s,won);if(s>best){best=s;store.set('best',s)}
  $('ot').textContent=!lives?'Out of lives':top?'New best run':P.why==='ink'?'Swallowed whole':'Down, not out';$('os').textContent=(P.why==='ink'?'The ink caught you. ':P.why==='pit'?'Mind the gap. ':P.why==='boss'?'The boss still stands. ':P.why==='foe'?'Cut down in a sword fight. ':'')+`${s.toLocaleString()} points, ${pct}% through level ${level}. Best ${best.toLocaleString()}.`+(lives?` ${lives} ${lives>1?'lives':'life'} left.`:' That was your last life, so you start again at level 1. Your items and shop points are safe.')+(won?` You banked ${won.toLocaleString()} to spend in the shop.`:'');
  social(`I scored ${s.toLocaleString()} and reached level ${level} in Ninjako, the stick ninja game by @dellverli. Beat that.`);
  $('again').textContent=cp.boss?'Fight the boss again':level>1?'Retry level '+level:'Run again';$('fresh').textContent='Start over from level 1';$('fresh').hidden=level<2||!lives;if(!lives){cp={level:1,score:0,food:0};$('again').textContent='Start again'}pads(false);
@@ -1371,7 +1403,7 @@ const keys={left:0,right:0};                      // each holds the time it was 
 const steer=()=>{if(P&&!bot&&!duel)P.go=keys.right>keys.left?1:keys.left?-1:0};
 const pads=on=>{for(const i of['padL','padR','padS','padU','padK'])$(i).classList.toggle('live',on);$('padF').classList.toggle('live',on&&!!power());showPower();for(const b of document.querySelectorAll('.pad b'))b.classList.remove('on')};
 function pause(on){if(on&&mode==='play'&&!P.dead){mode='pause';$('paused').hidden=false;$('pause').hidden=true;pads(false)}else if(!on&&mode==='pause'){audio();mode='play';$('paused').hidden=$('ask').hidden=true;$('pause').hidden=false;duck(false);keys.left=keys.right=0;steer();pads(true)}}
-$('start').onclick=()=>play();$('fresh').onclick=()=>{if(daily){const n=mainRun.lives<1||mainRun.cp.level<2&&!mainRun.cp.score;leaveDaily();play(n?0:cp.level)}else play()};$('again').onclick=retry;for(const b of document.querySelectorAll('.daily'))b.onclick=playDaily;showStreak();$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=openShop;$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
+$('start').onclick=()=>play();$('fresh').onclick=()=>{if(drill){const n=drill.lives<1||drill.cp.level<2&&!drill.cp.score;leaveDrill();play(n?0:cp.level)}else if(daily){const n=mainRun.lives<1||mainRun.cp.level<2&&!mainRun.cp.score;leaveDaily();play(n?0:cp.level)}else play()};$('again').onclick=retry;for(const b of document.querySelectorAll('.daily'))b.onclick=playDaily;showStreak();$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=openShop;$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
 function setMute(m){muted=m;store.set('mute',m?'1':'0');$('wave').style.display=m?'none':'';$('mute').setAttribute('aria-pressed',m);$('mute').setAttribute('aria-label',m?'Turn sound on':'Turn sound off');if(out)out.gain.value=m?0:.5}
 function setVox(v){vox=v;store.set('vox',v?'1':'0');$('shouts').textContent=v?'Ninja shouts: on':'Ninja shouts: off';$('shouts').setAttribute('aria-pressed',v)}
 setVox(vox);$('shouts').onclick=()=>setVox(!vox);
@@ -1427,6 +1459,13 @@ function advance(dt){
  if(asking&&mode==='play'&&!duel&&!P.dead&&(asking.t-=dt)<0)showAsk();
  if(mode==='play'){showCharge();$('pts').textContent=floor(score).toLocaleString();$('lvl').textContent=daily?'Daily, level '+level:'Level '+level;const m=multi();$('combo').classList.toggle('off',m<2);if(m>1)$('cm').textContent='×'+m;$('cfill').style.transform=`scaleX(${clamp(chain/CHAIN,0,1)})`;const e=gates[0]?gates[0].x:1;$('fill').style.transform=`scaleX(${clamp((P.x-levelX0)/(e-levelX0),0,1)})`}
 }
-let last=0;function frame(t){const dt=clamp((t-last)/1000,.001,.05);last=t;advance(dt);requestAnimationFrame(frame)}
+let last=0;let bad=0,slowF=0;
+function frame(t){
+ requestAnimationFrame(frame);const raw=(t-last)/1000,dt=clamp(raw,.001,.05);last=t;
+ slowF=raw>.045&&raw<1.5?slowF+1:max(0,slowF-.5);if(slowF>24&&sharp>1){sharp=max(1,sharp-.5);slowF=0;size()}
+ try{advance(dt);bad=0}catch(e){console.error(e);main.setTransform(1,0,0,1,0,0);main.globalAlpha=1;ctx=main;if(++bad===12)rescue()}
+}
+function rescue(){ // the same error frame after frame: clear the fight and start it again, no life lost
+ try{duel=null;boss=null;pw=null;booms=[];slashes=[];husks=[];parts=[];document.documentElement.classList.remove('duel','fin','dodge');if(mode==='play'){play(cp.level);pop('Let\'s try that again',P.x,ground(P.x)-200,26,2)}}catch(e){console.error(e)}}
 addEventListener('resize',size);size();reset(true);requestAnimationFrame(frame);
 </script></body></html>
