@@ -539,13 +539,28 @@ function setSt(s){if(P.st!==s){P.st=s;P.stT=0;P.snap=P.pose&&P.pose.slice()}}
 /* ---------- ninja skeleton. Pose = [hip height, torso, head, thighA, shinA, thighB, shinB, armA, foreA, armB, foreB] ---------- */
 const LEG=21,TOR=27,ARM=15.5,BLADE=46;
 function ik(tx,ty){const d=clamp(hypot(tx,ty),8,LEG*2-.4),b=atan2(tx,ty),o=acos(d/2/LEG);return[b+o,b-o]}
+/* The run is a sprint: land under the body, drive off the toes, float, and pull the heel up under the hip while the knee comes through.
+   While a foot is down its toe is pinned to the line and the knee is solved from there, so feet never skate.
+   In the air the leg follows SWING: [time from toe-off to landing, thigh, shin], angles from straight down, forwards positive. */
+const TOE=8.5,TOE_ON=26.5,TOE_OFF=-24;
+const SWING=[[.1,-.86,-1.02],[.2,-.8,-1.42],[.3,-.6,-1.86],[.4,-.26,-2.02],[.5,.16,-1.94],[.6,.62,-1.66],[.69,.98,-1.3],[.78,1.15,-.88],[.87,1.08,-.45],[.95,.86,-.1]];
+const strideOf=sp=>(sp<390?mix(80,225,sp/390):min(225+(sp-390)*.35,440))*who().z;   // ground covered by two steps; longer when faster
+function spline(K,t,c){ // a smooth curve through the keys
+ let i=1;while(i<K.length-3&&t>K[i+1][0])i++;const[a,b,d,e]=[K[i-1],K[i],K[i+1],K[i+2]],h=d[0]-b[0],u=clamp((t-b[0])/h,0,1),m=(d[c]-a[c])/(d[0]-a[0])*h,n=(e[c]-b[c])/(e[0]-b[0])*h;
+ return b[c]+u*(m+u*(3*(d[c]-b[c])-2*m-n+u*(2*(b[c]-d[c])+m+n)))}
 function runPose(){
- const f=clamp((P.sp-350)/300,0,1),duty=mix(.3,.22,f),ph=P.ph,step=26,bob=2.6*cos(ph*2*TAU+.5);
- const hip=34+bob,foot=q=>{q=(q%1+1)%1;if(q<duty)return ik(mix(step,-step,q/duty),hip);const s=(q-duty)/(1-duty);return ik(mix(-step,step,smooth(s))+7*sin(PI*s),hip-(26+8*f)*sin(PI*s**.78))};
- const a=foot(ph),b=foot(ph+.5),w=smooth((P.sp-400)/130),sw=sin(ph*TAU+.7);
- const ua=mix(-1.05*sw-.1,-1.25+.13*sw,w),ub=mix(1.05*sw-.1,-1.42-.13*sw,w);
- return[hip,mix(.2,.52,w)+.04*sin(ph*2*TAU),mix(.08,.2,w),a[0],a[1],b[0],b[1],ua,mix(ua+1.35,-1.5,w),ub,mix(ub+1.35,-1.62,w)];
+ const L=strideOf(P.sp)/who().z,k=clamp(L/225,.4,1),f=clamp((P.sp-390)/230,0,1),duty=(TOE_ON-TOE_OFF)*k/L,ph=P.ph,mid=(duty+.5)/2;
+ const hipAt=q=>37.4-.6*(1-k)+(1+1.2*k)*cos((q-mid-.01)*2*TAU);                    // highest between the steps
+ const down=s=>{const toe=mix(TOE_ON,TOE_OFF,s)*k,lift=.8*smooth((s-.3)/.7)*k;return ik(toe-TOE*cos(lift),hipAt(s*duty)-2-TOE*sin(lift))};
+ const air=1-duty,e=.04,K=[[-e,...down(1-e*air/duty)],[0,...down(1)],...SWING.map(([t,a,b])=>[t,a*k,mix(-.35,b,k)]),[1,...down(0)],[1+e,...down(e*air/duty)]];
+ const leg=q=>{q=(q%1+1)%1;return q<duty?down(q/duty):[spline(K,(q-duty)/air,1),spline(K,(q-duty)/air,2)]};
+ // arms pump against the legs, bent at the elbow: a fist up in front, an elbow high behind
+ const arm=q=>{const c=cos((q-mid-.03)*TAU),u=(c+1)/2,a=mix(-1.32,.82,u)*mix(.6,1,k);return[a,a+mix(.85,1.85,u*u)]};
+ const a=leg(ph),b=leg(ph+.5),A=arm(ph),B=arm(ph+.5),beat=cos((ph-mid)*2*TAU);
+ return[hipAt(ph),mix(.12,.48,k)+.1*f+.06*beat,mix(.05,.02,k)-.04*beat,...a,...b,...A,...B];
 }
+// How far each ankle bends up while running, so the foot lies flat under the body and only points down as it pushes off.
+const ankles=()=>[3,5].map(i=>min(max(0,-P.pose[i+1]),clamp(P.pose[i]+.6,0,1)*1.1)*smooth(P.stT/.14));
 const POSES={
  off:[38,.1,.1,1.5,-.1,-.45,-.9,2.3,2.8,-.7,-.2],
  tuck:[36,.75,.5,2.15,-.35,2.0,-.5,1.2,2.1,1.1,2.0],
@@ -772,7 +787,7 @@ function step(dt){
   if(P.x>P.far){if(!bot)score+=(P.x-P.far)/20*(fx.fire>0?2:1)*multi();P.far=P.x}
   if(P.ground&&!low&&P.st!=='air'){const s=P.sp>26?'run':'idle';if(P.st!==s)setSt(s)}
   // stride length grows with speed so that feet never skate on the line
-  const f=clamp((P.sp-350)/300,0,1),op=P.ph;if(P.ground&&!low)P.ph+=abs(P.x-x0)/(52/mix(.3,.22,f));
+  const op=P.ph;if(P.ground&&!low)P.ph+=abs(P.x-x0)/strideOf(P.sp);
   if(!P.ground)P.fl+=dt*17;else if(P.sp<60||low)P.fl+=dt*7;
   if(P.st==='run'&&floor(op*2)!==floor(P.ph*2))puff(P.x+8*P.dir,ground(P.x),-P.dir*rnd(20,70),rnd(-50,-15),rnd(2,4));
   if(!bot&&P.moved&&!duel&&!boss){ink=max(ink+inkOf(level)*dt,P.x-INK_LAG);if(P.x<ink+24)crash('ink')}
@@ -998,7 +1013,7 @@ function figure(J,face,kind,o={}){
   const far=o.far||(me&&LOOK.who==='turtle'?'#24483a':'#34343a'),sash=o.sash||LOOK.band2;
   const zz=z;
   const leg=(k,f,c)=>{const z=zz*w.leg,K=J[k],F=J[f],m=lerpP(q,K,.55),sx=F.x-K.x,sy=F.y-K.y,L=hypot(sx,sy)||1,a={x:F.x-sx/L*2.5*z,y:F.y-sy/L*2.5*z},dx=sy/L*face,dy=-sx/L*face;ctx.fillStyle=c;
-   limb(q,m,6.6*z,7*z);limb(m,K,7*z,5*z);limb(K,lerpP(K,F,.35),4.7*z,4.9*z);limb(lerpP(K,F,.35),a,4.9*z,2.9*z);limb({x:a.x-dx*2*z,y:a.y-dy*2*z},{x:a.x+dx*8.5*z,y:a.y+dy*8.5*z},2.9*z,2*z);
+   limb(q,m,6.6*z,7*z);limb(m,K,7*z,5*z);limb(K,lerpP(K,F,.35),4.7*z,4.9*z);limb(lerpP(K,F,.35),a,4.9*z,2.9*z);const t=-(o.foot?.[k>4?1:0]||0)*face,tx=dx*cos(t)-dy*sin(t),ty=dx*sin(t)+dy*cos(t);limb({x:a.x-tx*2*z,y:a.y-ty*2*z},{x:a.x+tx*8.5*z,y:a.y+ty*8.5*z},2.9*z,2*z);
    ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.1*z;for(const u of[.62,.78]){const g=lerpP(K,F,u);line(g.x-dx*2.6*z,g.y-dy*2.6*z,g.x+dx*2.6*z,g.y+dy*2.6*z-1);ctx.stroke()}};
   const arm=(e,i,c,off)=>{const z=zz*w.arm,s={x:chest.x+fx1*off*z,y:chest.y+fy1*off*z},E=J[e],H=J[i];ctx.fillStyle=c;limb(s,E,5*z,3.8*z);limb(E,H,3.9*z,2.7*z);const g=lerpP(E,H,1.12);disc(g.x,g.y,3.3*z);ctx.fill();
    ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.1*z;const vx=H.x-E.x,vy=H.y-E.y,V=hypot(vx,vy)||1;for(const u of[.55,.75]){const g=lerpP(E,H,u);line(g.x-vy/V*2.4*z,g.y+vx/V*2.4*z,g.x+vy/V*2.4*z,g.y-vx/V*2.4*z);ctx.stroke()}};
@@ -1161,7 +1176,7 @@ function render(dt){
  if(ghost&&!P.dead&&!duel&&!boss){const g=ghostAt();if(g&&g.x>x0&&g.x<x1){ctx.globalAlpha=.3;figure(g.J,g.face,'ghost');ctx.globalAlpha=.6;ctx.font='15px "Potta One"';ctx.textAlign='center';ctx.fillStyle=INK;ctx.fillText('Best',g.J[0].x,g.J[0].y-20);ctx.globalAlpha=1}}
  for(const h of husks)drawHusk(h);drawBoss();
  for(const o of obs)if(o.foe&&!o.dead&&o.x>x0-100&&o.x<x1+60)drawFoe(o);
- if(boss&&boss.inv>0&&!P.dead&&!duel&&!calm)ctx.globalAlpha=sin(time*38)>0?1:.35;if(!P.dead)drawCape(P.J);drawTails();figure(P.J,P.face,true,{tip:!P.dead&&(duel||P.atk||boss)?P.tip:null});ctx.globalAlpha=1;if(boss&&!duel&&!P.dead&&boss.ph!=='in')hearts(boss.hearts,P.x,ground(P.x)-P.y-112);drawArcs();drawSlashes();drawPower();
+ if(boss&&boss.inv>0&&!P.dead&&!duel&&!calm)ctx.globalAlpha=sin(time*38)>0?1:.35;if(!P.dead)drawCape(P.J);drawTails();figure(P.J,P.face,true,{foot:P.st==='run'&&!P.dead&&!duel?ankles():null,tip:!P.dead&&(duel||P.atk||boss)?P.tip:null});ctx.globalAlpha=1;if(boss&&!duel&&!P.dead&&boss.ph!=='in')hearts(boss.hearts,P.x,ground(P.x)-P.y-112);drawArcs();drawSlashes();drawPower();
  if(duel&&duel.cut&&duel.ring<.5){const u=duel.ring/.5,x=duel.rx,y=ground(x);ctx.globalAlpha=1-u;ctx.strokeStyle=INK;ctx.lineWidth=9*(1-u)+1;ctx.beginPath();ctx.ellipse(x,y-44,30+170*u,24+130*u,0,0,TAU);ctx.stroke();ctx.strokeStyle=RED;ctx.lineWidth=5*(1-u)+1;ctx.beginPath();ctx.ellipse(x,y-44,12+130*u,10+100*u,0,0,TAU);ctx.stroke();ctx.globalAlpha=1}
  if(duel&&duel.dash&&duel.t<.8){const o=duel.o,y=ground(o.x)-50,k=1-clamp((duel.t-.6)/.2,0,1);ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(o.x-VW,y+60);ctx.quadraticCurveTo(o.x+15,y-9*k,o.x+VW,y-70);ctx.quadraticCurveTo(o.x+15,y+9*k,o.x-VW,y+60);ctx.fill()}
  drawPrompt();
