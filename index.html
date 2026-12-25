@@ -49,6 +49,10 @@ h1{font-size:clamp(52px,12vmin,92px)}h2{font-size:clamp(34px,7vmin,52px)}
 .soc{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:4px 20px;border:2.5px solid var(--ink);border-radius:26px;background:#fff;color:var(--ink);font:400 16px/1.2 "Potta One",cursive;text-decoration:none}
 .soc svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .duo{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center}.duo .soc{min-height:54px;border-radius:30px}
+#cast{display:flex;justify-content:center;gap:6px;margin:0 0 14px}#cast button{position:relative;width:64px;padding:4px 0 3px;border:2.5px solid #12121230;border-radius:14px;background:#fffc;text-align:center}#cast [aria-pressed=true]{border-color:var(--red);background:#fff}
+#cast canvas{width:46px;height:46px;margin:auto}#cast span{display:block;font-weight:700;font-size:12px;line-height:1.3}#cast .locked canvas{opacity:.55}
+#cast .locked::after{content:"";position:absolute;right:5px;top:5px;width:14px;height:16px;background:var(--ink);clip-path:path("M1 7h1.500V5a4.500 4.500 0 0 1 9 0v2H13v9H1zM4.500 7h5V5a2.500 2.500 0 0 0-5 0z")}
+@media(max-height:480px){#cast{margin-bottom:8px}#cast button{width:58px;padding:2px 0}#cast canvas{width:34px;height:34px}.panel .daily{margin-top:6px}#menu{padding-top:10px}#menu h1{font-size:36px}#menu p{max-width:64ch}#menu .duo>*{min-height:44px}#menu .row{margin-top:6px}}
 button.soc{cursor:pointer}.daily{margin-top:10px;border-color:var(--red)}
 #shop{position:fixed;z-index:5;background:#fff;border:3px solid var(--ink);display:flex;flex-direction:column;inset:14px 14px 14px auto;width:min(560px,54vw);border-radius:22px;overflow:hidden}
 #shop header{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:3px solid var(--ink)}#shop h2{font-size:28px}#bagpts{flex:1;font:400 17px/1.2 "Potta One",cursive}
@@ -115,6 +119,7 @@ button.txt{background:none;border:0}
 <div id="menu" class="panel">
  <h1>Ninjako</h1>
  <p id="how"></p>
+ <div id="cast" role="group" aria-label="Choose your ninjako"></div>
  <div class="duo"><button id="start" class="go">Start running</button><button class="soc shop">Shop</button><button class="soc world" hidden>Ranking</button></div>
  <button class="soc daily">Daily challenge</button><button id="drill" class="soc" style="margin-top:12px" hidden>Practise the boss</button>
  <div class="row"></div>
@@ -165,8 +170,17 @@ const foesOf=n=>min(2+floor(n/2),5);             // sword fights in level n; the
 const winOf=n=>max(1,2.8-.2*(n-1));              // seconds you get for each letter
 const heartsOf=n=>n<4?3:2;                       // hits you can take in one fight before the last one drops you
 const comboOf=n=>min(3+floor((n-1)/2),6);            // letters in a fight (a captain asks for one more)
+// Who you play as. Looks only: speed, jumps and what hits you are the same for everyone.
+// z: size of the whole body, head: size of the head, lift: how far it sits up, arm and leg: thickness, chest, waist, hips: torso, pitch: of the shouts.
+const BODY={
+ ninjako:{z:1,head:1,lift:0,arm:1,leg:1,chest:8.2,waist:5,hips:7,pitch:1},
+ kunoichi:{z:.97,head:.97,lift:0,arm:.84,leg:.9,chest:6.6,waist:4.1,hips:7.2,pitch:1.24},
+ sumo:{z:1,head:1.12,lift:3,arm:1.42,leg:1.42,chest:14,waist:15,hips:14,pitch:.84},
+ turtle:{z:.98,head:1.04,lift:2,arm:1.12,leg:1.14,chest:9,waist:8,hips:8.5,pitch:.93},
+ kid:{z:.7,head:1.62,lift:6,arm:1.2,leg:1.22,chest:8.4,waist:7,hips:8,pitch:1.42}};
+const who=()=>BODY[LOOK.who]||BODY.ninjako;
 // What the ninja wears. The shop changes these.
-const LOOK={band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:''};
+const LOOK={who:'ninjako',band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:''};
 // Each jump plays the next move in this list. "learn" is the level that unlocks it.
 const MOVES=[
  {n:'Front flip',s:'shuriken throw',d:1,t:1,pose:'tuck',k:'star',learn:1},
@@ -218,7 +232,7 @@ function reset(isBot,from=1){
  if(!isBot&&daily)signs.push({x:X0+190,t:'One fall ends it'});
  if(!isBot&&from===1)signs.push({x:150,t:touch?'Hold the right arrow to run':'Hold the right arrow key to run'});
  cam={y:ground(X0),z:1,x:X0,lead:0,k:1,f:0,t:0,mid:X0};
- themeA=themeB||themeOf(from);themeB=themeOf(from);themeT=themeA===themeB?1:0;
+ themeA=themeB||themeOf(from);themeB=themeOf(from);themeT=themeA===themeB?1:0;dress();
  P.pose=runPose();joints();initTails();boss=null;bossDone=false;fromBoss=false;
 }
 
@@ -365,12 +379,17 @@ function stepObs(dt){
     if(o.k==='ball'){const q=obs.find(q=>q!==o&&!q.dead&&!q.duck&&!q.mv&&o.x<q.x+q.w-8&&o.x+o.w>q.x);if(q)if(q.pit){o.y1-=700*dt;o.y0-=700*dt;if(o.y1<-300)o.dead=1}else{o.dead=1;debris(o)}}}}}
 }
 
-/* ---------- shop: 10 things to earn with points, 10 premium looks ----------
+/* ---------- shop: 5 ninjakos (free: always there, vip: only with the bundle), 10 things to earn with points, 10 premium looks ----------
    Premium things only change looks. To put one on sale: make a Ko-fi shop item that delivers the PDF with its
    unlock code, then paste that item's link in SALE below. While a link is empty the shop says "Coming soon".
    HASH holds fingerprints of the codes, never the codes. */
 const hsl=(h,s,l)=>`hsl(${h} ${s}% ${l}%)`;
 const SHOP=[
+ {id:'ninjako',n:'Ninjako',slot:'who',free:1,look:()=>({who:'ninjako'})},
+ {id:'kunoichi',n:'Kunoichi',slot:'who',free:1,look:()=>({who:'kunoichi'})},
+ {id:'sumo',n:'Sumo',slot:'who',vip:1,look:()=>({who:'sumo'})},
+ {id:'turtle',n:'Turtle',slot:'who',vip:1,look:()=>({who:'turtle'})},
+ {id:'kid',n:'Kid',slot:'who',vip:1,look:()=>({who:'kid'})},
  {id:'ocean',n:'Ocean headband',slot:'band',pts:400,look:()=>({band:'#1769d2',band2:'#0f4c9c'})},
  {id:'jade',n:'Jade headband',slot:'band',pts:800,look:()=>({band:'#0f9d63',band2:'#0a7247'})},
  {id:'violet',n:'Violet headband',slot:'band',pts:1200,look:()=>({band:'#8a35d6',band2:'#64219f'})},
@@ -400,15 +419,15 @@ const SHOP=[
  {id:'dragon',n:'Dragon aura',slot:'trail',usd:3,look:()=>({trail:'dragon'})}];
 const BUNDLE_USD=10;
 const SALE={goldband:'',rainbow:'',flame:'',crimson:'',bolt:'',fox:'',oni:'',armor:'',cape:'',dragon:'',bundle:'https://ko-fi.com/s/ae95a3c50f'};
-const HASH={"goldband":"7b9134edf2ca2c86ee63bf975ab30b52e43d9db8cea380638eca9a2145eb3436","rainbow":"d33344ab7a85ef19414803bb18f8a36f8c105c22dec304a0219a2a79c691c713","flame":"ec89ffff3cbed9d4f0ebe3deb3797cf558492c98f6d044037663209d51b5a457","crimson":"e25a20040773c48c0b392774eee08f5bd382d4ffbe4061f51bfa9fcb1f7c2a4a","bolt":"6abb0e52933201f71c11800d45783aaf3028e41ac1c36d2b0ffa853b0c71c571","fox":"f462ac36dc3a23af16b18fe3f9b3cc3abfb4a705a18cc138e883fd4e0cbef092","oni":"938ad410ccbe190a8dcb6190ea5058ed4cebece4a00433cb79cbfdca439fefaa","armor":"0ce6d7bbc71b733b6179cd74aeedff69a0a2983a107a817bb9f5d04c95207315","cape":"f6119da4510ae4edfe3295d710afa38edbfaed7e36783579372f9e337eb58f01","dragon":"ed4824a650c3cf41a27c12710b793f537375075b268f96b91e95680241cc28bd","bundle":"3de5810ef52897a22412031787835a891bd523dde9a122bd2dc4c10ca6edff51"};
+const HASH={"goldband":"7b9134edf2ca2c86ee63bf975ab30b52e43d9db8cea380638eca9a2145eb3436","rainbow":"d33344ab7a85ef19414803bb18f8a36f8c105c22dec304a0219a2a79c691c713","flame":"ec89ffff3cbed9d4f0ebe3deb3797cf558492c98f6d044037663209d51b5a457","crimson":"e25a20040773c48c0b392774eee08f5bd382d4ffbe4061f51bfa9fcb1f7c2a4a","bolt":"6abb0e52933201f71c11800d45783aaf3028e41ac1c36d2b0ffa853b0c71c571","fox":"f462ac36dc3a23af16b18fe3f9b3cc3abfb4a705a18cc138e883fd4e0cbef092","oni":"938ad410ccbe190a8dcb6190ea5058ed4cebece4a00433cb79cbfdca439fefaa","armor":"0ce6d7bbc71b733b6179cd74aeedff69a0a2983a107a817bb9f5d04c95207315","cape":"f6119da4510ae4edfe3295d710afa38edbfaed7e36783579372f9e337eb58f01","dragon":"ed4824a650c3cf41a27c12710b793f537375075b268f96b91e95680241cc28bd","owner":"196989e5b870bd48691717d1ac879d8b47fbdbefe3cbf0348820d2d9a7f1389e","bundle":"3de5810ef52897a22412031787835a891bd523dde9a122bd2dc4c10ca6edff51"};
 let bag={pts:0,own:[],eq:{},off:[]},trying=null,banked=0;
 try{const b=JSON.parse(store.get('bag'));if(b&&Array.isArray(b.own))bag={...bag,...b}}catch{}
-if(SHOP.every(t=>!t.usd||bag.own.includes(t.id)))unlockAll();       // the bundle means everything, for earlier buyers too
-function unlockAll(){for(const t of SHOP)if(!bag.own.includes(t.id))bag.own.push(t.id);bag.eq.power=bag.eq.power||'fireball'}
-const keep=()=>store.set('bag',JSON.stringify(bag)),owns=id=>bag.own.includes(id);
+if(bag.all||SHOP.every(t=>!t.usd||bag.own.includes(t.id)))unlockAll();       // the bundle means everything, for earlier buyers and later additions too
+function unlockAll(){bag.all=1;for(const t of SHOP)if(!bag.own.includes(t.id))bag.own.push(t.id);bag.eq.power=bag.eq.power||'fireball'}
+const keep=()=>store.set('bag',JSON.stringify(bag)),owns=id=>bag.own.includes(id)||!!SHOP.find(t=>t.id===id)?.free;
 function perks(){for(const k in PERKS)PERKS[k]=!daily&&owns(k)&&!bag.off.includes(k)?1:0}
-const PLAIN={band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:'',bolt:0};
-function dress(){Object.assign(LOOK,PLAIN);for(const slot of['band','blade','head','body','trail']){const id=trying&&trying.slot===slot?trying.id:owns(bag.eq[slot])?bag.eq[slot]:'';const t=id&&SHOP.find(t=>t.id===id);if(t)Object.assign(LOOK,t.look())}}
+const PLAIN={who:'ninjako',band:RED,band2:'#b8141f',blade:'#ffffff',arc:RED,head:'',body:'',trail:'',fx:'',bolt:0};
+function dress(){Object.assign(LOOK,PLAIN);for(const slot of['who','band','blade','head','body','trail']){const id=trying&&trying.slot===slot?trying.id:owns(bag.eq[slot])?bag.eq[slot]:'';const t=id&&SHOP.find(t=>t.id===id);if(t)Object.assign(LOOK,t.look())}}
 // Points you score go into the bag, once each.
 function bank(){if(drill)return 0;const n=max(0,floor(score)-banked);banked=max(banked,floor(score));bag.pts+=n;keep();return n}
 function trail(dt){ // what the ninja leaves behind while moving
@@ -571,7 +590,7 @@ function skel(p,x,gy,a,dir,tw=1,cy=0,z=1){
 }
 function joints(){
  let tw=1;if(P.st==='air'&&P.air&&P.air.pose==='twist'){tw=cos(smooth(P.at/P.aT)*TAU*2);if(abs(tw)<.22)tw=tw<0?-.22:.22}
- const k=skel(P.pose,P.x,ground(P.x)-P.y,P.rot*P.dir+(P.ground?slope(P.x)*.8:0),P.dir,tw,P.ground?0:-50);
+ const k=skel(P.pose,P.x,ground(P.x)-P.y,P.rot*P.dir+(P.ground?slope(P.x)*.8:0),P.dir,tw,P.ground?0:-50*who().z,who().z);
  P.J=k.J;P.tip=k.tip;P.face=tw*P.dir<0?-1:1;
 }
 
@@ -697,19 +716,21 @@ function arc(){ // remembers where the blade has been, to draw the slash
 
 /* ---------- headband: two cloth tails, simulated in world space, fluttering twice per stride ---------- */
 const SEG=11,SL=6.2;let tails;
-function knot(){const h=P.J[0],n=P.J[1],d=hypot(h.x-n.x,h.y-n.y)||1,ux=(h.x-n.x)/d,uy=(h.y-n.y)/d;return{x:h.x+uy*9.5*P.face+ux*3,y:h.y-ux*9.5*P.face+uy*3}}
-function initTails(){const k=knot();tails=[0,1].map(j=>Array.from({length:SEG-j*2},(_,i)=>({x:k.x-i*SL,y:k.y+i*j,vx:P.vx,vy:0})))}
+const HAIR=9,HL=4.6;let hair;
+function knot(up=3,back=9.5){const h=P.J[0],n=P.J[1],d=hypot(h.x-n.x,h.y-n.y)||1,ux=(h.x-n.x)/d,uy=(h.y-n.y)/d,b=who(),k=b.z*b.head;up=up*k+b.lift*b.z;back*=k*P.face;return{x:h.x+uy*back+ux*up,y:h.y-ux*back+uy*up}}
+const hairAt=f=>{const a=knot(6,8.5);return Array.from({length:HAIR},(_,i)=>({...f(i,a),vx:P.vx||0,vy:0}))};   // the ponytail, pinned above the headband
+function initTails(){const k=knot();tails=[0,1].map(j=>Array.from({length:SEG-j*2},(_,i)=>({x:k.x-i*SL,y:k.y+i*j,vx:P.vx,vy:0})));hair=hairAt((i,a)=>({x:a.x-i*HL,y:a.y+i}))}
 function stepTails(dt){
- const k=knot(),beat=P.ph*2*TAU+P.fl,wind=-150*(1-exp(-dt*13));
- tails.forEach((t,j)=>{
+ const beat=P.ph*2*TAU+P.fl,wind=-150*(1-exp(-dt*13));
+ [...tails,hair].forEach((t,j)=>{const mane=j===2,k=mane?knot(6,8.5):knot(),SL_=mane?HL:SL;
   const old=t.map(p=>({x:p.x,y:p.y}));t[0].x=k.x;t[0].y=k.y;
   const drag=exp(-dt*13),v=P.dead?0:max(P.sp,120);
   for(let i=1;i<t.length;i++){const p=t[i],u=i/t.length;
    p.vx=p.vx*drag+(P.dead?0:wind);p.vy*=drag;
-   p.vy+=(620-j*160)*dt+cos(beat-i*.85-j*1.1)*v*(7+5*u)*dt;
+   p.vy+=(mane?1150:620-j*160)*dt+cos(beat-i*.85-j*1.1)*v*(7+5*u)*(mane?.55:1)*dt;
    p.vx+=sin(beat*.5-i*.5+j)*v*.8*dt;
    p.x+=p.vx*dt;p.y+=p.vy*dt;if(P.dead&&!pitAt(p.x))p.y=min(p.y,ground(p.x)-3)}
-  for(let q=0;q<5;q++)for(let i=1;i<t.length;i++){const a=t[i-1],b=t[i],dx=b.x-a.x,dy=b.y-a.y,d=hypot(dx,dy)||1,e=(d-SL)/d;
+  for(let q=0;q<5;q++)for(let i=1;i<t.length;i++){const a=t[i-1],b=t[i],dx=b.x-a.x,dy=b.y-a.y,d=hypot(dx,dy)||1,e=(d-SL_)/d;
    if(i===1){b.x-=dx*e;b.y-=dy*e}else{a.x+=dx*e*.4;a.y+=dy*e*.4;b.x-=dx*e*.6;b.y-=dy*e*.6}}
   t[0].x=k.x;t[0].y=k.y;
   t.forEach((p,i)=>{p.vx=(p.x-old[i].x)/dt;p.vy=(p.y-old[i].y)/dt});
@@ -967,18 +988,19 @@ function limb(a,b,ra,rb){const q=atan2(b.y-a.y,b.x-a.x);ctx.beginPath();ctx.arc(
 const lerpP=(a,b,t)=>({x:mix(a.x,b.x,t),y:mix(a.y,b.y,t)});
 // kind: undefined draws a soft one-stroke ghost, 'ghost' adds the headband, true is the full body
 function figure(J,face,kind,o={}){
- const n=J[1],h=J[0],q=J[2],z=o.z||1,tx=n.x-q.x,ty=n.y-q.y,d=hypot(tx,ty)||1,ux=tx/d,uy=ty/d,fx1=-uy*face,fy1=ux*face,chest=lerpP(q,n,.84);
+ const me=kind===true&&!o.foe,w=me?who():BODY.ninjako,n=J[1],h=J[0],q=J[2],z=(o.z||1)*(me?w.z:1),tx=n.x-q.x,ty=n.y-q.y,d=hypot(tx,ty)||1,ux=tx/d,uy=ty/d,fx1=-uy*face,fy1=ux*face,chest=lerpP(q,n,.84);
  ctx.lineCap='round';ctx.lineJoin='round';
  if(kind!==true){
   const p=i=>[J[i].x,J[i].y];ctx.strokeStyle=INK;ctx.lineWidth=7;
   ctx.beginPath();ctx.moveTo(...p(4));ctx.lineTo(...p(3));ctx.lineTo(...p(2));ctx.lineTo(...p(1));ctx.lineTo(...p(0));ctx.moveTo(...p(6));ctx.lineTo(...p(5));ctx.lineTo(...p(2));ctx.moveTo(...p(8));ctx.lineTo(...p(7));ctx.lineTo(chest.x,chest.y);ctx.lineTo(...p(9));ctx.lineTo(...p(10));ctx.stroke();
   ctx.fillStyle=INK;disc(h.x,h.y,10);ctx.fill();if(!kind)return;
  }else{
-  const far=o.far||'#34343a',sash=o.sash||LOOK.band2;
-  const leg=(k,f,c)=>{const K=J[k],F=J[f],m=lerpP(q,K,.55),sx=F.x-K.x,sy=F.y-K.y,L=hypot(sx,sy)||1,a={x:F.x-sx/L*2.5*z,y:F.y-sy/L*2.5*z},dx=sy/L*face,dy=-sx/L*face;ctx.fillStyle=c;
+  const far=o.far||(me&&LOOK.who==='turtle'?'#24483a':'#34343a'),sash=o.sash||LOOK.band2;
+  const zz=z;
+  const leg=(k,f,c)=>{const z=zz*w.leg,K=J[k],F=J[f],m=lerpP(q,K,.55),sx=F.x-K.x,sy=F.y-K.y,L=hypot(sx,sy)||1,a={x:F.x-sx/L*2.5*z,y:F.y-sy/L*2.5*z},dx=sy/L*face,dy=-sx/L*face;ctx.fillStyle=c;
    limb(q,m,6.6*z,7*z);limb(m,K,7*z,5*z);limb(K,lerpP(K,F,.35),4.7*z,4.9*z);limb(lerpP(K,F,.35),a,4.9*z,2.9*z);limb({x:a.x-dx*2*z,y:a.y-dy*2*z},{x:a.x+dx*8.5*z,y:a.y+dy*8.5*z},2.9*z,2*z);
    ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.1*z;for(const u of[.62,.78]){const g=lerpP(K,F,u);line(g.x-dx*2.6*z,g.y-dy*2.6*z,g.x+dx*2.6*z,g.y+dy*2.6*z-1);ctx.stroke()}};
-  const arm=(e,w,c,off)=>{const s={x:chest.x+fx1*off*z,y:chest.y+fy1*off*z},E=J[e],H=J[w];ctx.fillStyle=c;limb(s,E,5*z,3.8*z);limb(E,H,3.9*z,2.7*z);const g=lerpP(E,H,1.12);disc(g.x,g.y,3.3*z);ctx.fill();
+  const arm=(e,i,c,off)=>{const z=zz*w.arm,s={x:chest.x+fx1*off*z,y:chest.y+fy1*off*z},E=J[e],H=J[i];ctx.fillStyle=c;limb(s,E,5*z,3.8*z);limb(E,H,3.9*z,2.7*z);const g=lerpP(E,H,1.12);disc(g.x,g.y,3.3*z);ctx.fill();
    ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.1*z;const vx=H.x-E.x,vy=H.y-E.y,V=hypot(vx,vy)||1;for(const u of[.55,.75]){const g=lerpP(E,H,u);line(g.x-vy/V*2.4*z,g.y+vx/V*2.4*z,g.x+vy/V*2.4*z,g.y-vx/V*2.4*z);ctx.stroke()}};
   const katana=(a,b)=>{const X=b.x-a.x,Y=b.y-a.y,L=hypot(X,Y)||1,u=X/L,v=Y/L,w=face*3.2*z,m=lerpP(a,b,.55);
    if(o.t==='brute'){ctx.strokeStyle=INK;ctx.lineWidth=5*z;line(a.x-u*9*z,a.y-v*9*z,a.x+u*8*z,a.y+v*8*z);ctx.stroke();ctx.beginPath();const c=(k,q)=>[a.x+u*k*z-v*q*z,a.y+v*k*z+u*q*z];ctx.moveTo(...c(6,-2.6));ctx.lineTo(...c(44,-7));ctx.quadraticCurveTo(...c(52,0),...c(44,7));ctx.lineTo(...c(6,2.6));ctx.closePath();ctx.fillStyle='#6d5a4a';ctx.fill();ctx.lineWidth=2*z;ctx.stroke();ctx.fillStyle='#fff';for(let k=16;k<46;k+=8)for(const q of[-3.4,3.4]){const g=c(k,q);disc(g[0],g[1],1.5*z);ctx.fill();ctx.lineWidth=.8*z;ctx.stroke()}return}
@@ -992,22 +1014,22 @@ function figure(J,face,kind,o={}){
   arm(9,10,far,-2.5);leg(5,6,far);
   leg(3,4,INK);
   // torso: broad at the shoulders, narrow at the waist, with the jacket flaring over the hips
-  const waist=lerpP(q,n,.22);ctx.fillStyle=INK;limb(waist,chest,5*z,8.2*z);limb(waist,{x:q.x-ux*3*z,y:q.y-uy*3*z},5*z,7*z);limb(chest,h,4*z,3.6*z);
-  ctx.beginPath();const hem=(k,o)=>{const m=lerpP(q,J[k],.5);return[m.x+o*z,m.y+1*z]};ctx.moveTo(q.x-6*z,q.y-3*z);ctx.lineTo(...hem(5,-7));ctx.lineTo(q.x,q.y+7*z);ctx.lineTo(...hem(3,7));ctx.lineTo(q.x+6*z,q.y-3*z);ctx.closePath();ctx.fill();
+  const waist=lerpP(q,n,.22);ctx.fillStyle=INK;limb(waist,chest,w.waist*z,w.chest*z);limb(waist,{x:q.x-ux*3*z,y:q.y-uy*3*z},w.waist*z,w.hips*z);limb(chest,h,4*z*w.arm,3.6*z*w.arm);
+  ctx.beginPath();const hem=(k,o)=>{const m=lerpP(q,J[k],.5);return[m.x+o*z,m.y+1*z]};ctx.moveTo(q.x-6*z,q.y-3*z);ctx.lineTo(...hem(5,-7));ctx.lineTo(q.x,q.y+7*z);ctx.lineTo(...hem(3,7));ctx.lineTo(q.x+6*z,q.y-3*z);ctx.closePath();ctx.fill();if(me)outfit({J,q,n,h,z,face,ux,uy,fx1,fy1,waist,chest,far},0);
   ctx.strokeStyle='#ffffff66';ctx.lineWidth=1.3*z;line(chest.x+fx1*6*z+ux*3*z,chest.y+fy1*6*z+uy*3*z,waist.x+fx1*1*z,waist.y+fy1*1*z);ctx.stroke();   // jacket fold
-  ctx.strokeStyle=sash;ctx.lineWidth=4*z;line(waist.x+fx1*4.2*z,waist.y+fy1*4.2*z,waist.x-fx1*4.2*z,waist.y-fy1*4.2*z);ctx.stroke();
-  const wv=sin(time*9+waist.x*.02)*3;ctx.lineWidth=2.6*z;line(waist.x-fx1*4*z,waist.y-fy1*4*z,waist.x-fx1*11*z,waist.y-fy1*11*z+(5+wv)*z);ctx.stroke();line(waist.x-fx1*4*z,waist.y-fy1*4*z,waist.x-fx1*8*z,waist.y-fy1*8*z+(9-wv)*z);ctx.stroke();
+  ctx.strokeStyle=sash;ctx.lineWidth=4*z;const g=w.waist*.84*z;ctx.lineWidth*=w.waist>12?1.7:1;line(waist.x+fx1*g,waist.y+fy1*g,waist.x-fx1*g,waist.y-fy1*g);ctx.stroke();
+  const wv=sin(time*9+waist.x*.02)*3;ctx.lineWidth=2.6*z;line(waist.x-fx1*g,waist.y-fy1*g,waist.x-fx1*(g+7*z),waist.y-fy1*(g+7*z)+(5+wv)*z);ctx.stroke();line(waist.x-fx1*g,waist.y-fy1*g,waist.x-fx1*(g+4*z),waist.y-fy1*(g+4*z)+(9-wv)*z);ctx.stroke();if(me)outfit({J,q,n,h,z,face,ux,uy,fx1,fy1,waist,chest,far},1);
   arm(7,8,INK,2);
-  if(!o.foe&&LOOK.body==='armor'){const E=J[7],s={x:chest.x+fx1*2,y:chest.y+fy1*2-2},q2=atan2(E.y-s.y,E.x-s.x);ctx.save();ctx.translate(s.x,s.y);ctx.rotate(q2-PI/2);ctx.strokeStyle=INK;ctx.lineWidth=1.6;for(let i=2;i>=0;i--){ctx.fillStyle=i%2?RED:'#f2b71c';ctx.beginPath();ctx.moveTo(-7-i,-4+i*4.6);ctx.quadraticCurveTo(0,-9+i*4.6,7+i,-4+i*4.6);ctx.lineTo(8+i,2+i*4.6);ctx.quadraticCurveTo(0,-1+i*4.6,-8-i,2+i*4.6);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore();
-   ctx.strokeStyle='#f2b71c';ctx.lineWidth=2.6;for(const u of[.45,.66]){const m=lerpP(waist,chest,u);line(m.x+fx1*6.5,m.y+fy1*6.5,m.x-fx1*5,m.y-fy1*5);ctx.stroke()}for(const[k,f]of[[3,4],[5,6]]){const a=lerpP(J[k],J[f],.12),b=lerpP(J[k],J[f],.5);ctx.lineWidth=3;line(a.x+face*3.4,a.y,b.x+face*3,b.y);ctx.stroke()}}
+  if(!o.foe&&LOOK.body==='armor'){const E=J[7],s={x:chest.x+fx1*2,y:chest.y+fy1*2-2},q2=atan2(E.y-s.y,E.x-s.x);ctx.save();ctx.translate(s.x,s.y);ctx.rotate(q2-PI/2);ctx.scale(z*w.arm,z*w.arm);ctx.strokeStyle=INK;ctx.lineWidth=1.6;for(let i=2;i>=0;i--){ctx.fillStyle=i%2?RED:'#f2b71c';ctx.beginPath();ctx.moveTo(-7-i,-4+i*4.6);ctx.quadraticCurveTo(0,-9+i*4.6,7+i,-4+i*4.6);ctx.lineTo(8+i,2+i*4.6);ctx.quadraticCurveTo(0,-1+i*4.6,-8-i,2+i*4.6);ctx.closePath();ctx.fill();ctx.stroke()}ctx.restore();
+   ctx.strokeStyle='#f2b71c';ctx.lineWidth=2.6;for(const u of[.45,.66]){const m=lerpP(waist,chest,u);const a=mix(w.waist,w.chest,u)*z;line(m.x+fx1*a*.98,m.y+fy1*a*.98,m.x-fx1*a*.75,m.y-fy1*a*.75);ctx.stroke()}for(const[k,f]of[[3,4],[5,6]]){const a=lerpP(J[k],J[f],.12),b=lerpP(J[k],J[f],.5);ctx.lineWidth=3;line(a.x+face*3.4,a.y,b.x+face*3,b.y);ctx.stroke()}}
  }
- const D=hypot(h.x-n.x,h.y-n.y)||1;ctx.save();ctx.translate(h.x,h.y);ctx.rotate(atan2(h.x-n.x,-(h.y-n.y)));ctx.scale(face*z,z);
+ const D=hypot(h.x-n.x,h.y-n.y)||1;ctx.save();ctx.translate(h.x,h.y);ctx.rotate(atan2(h.x-n.x,-(h.y-n.y)));if(me)ctx.translate(0,-w.lift*z);ctx.scale(face*z*(me?w.head:1),z*(me?w.head:1));
  const skull=()=>{ctx.beginPath();ctx.moveTo(-8.6,0);ctx.bezierCurveTo(-9,-13.5,9,-13.5,9,-1);ctx.bezierCurveTo(9.4,4,6.5,9.5,2.5,10.4);ctx.bezierCurveTo(-3,11,-8.4,7,-8.6,0)};
  ctx.fillStyle=INK;skull();ctx.fill();
  if(!o.foe){ctx.save();skull();ctx.clip();ctx.fillStyle=LOOK.band;ctx.fillRect(-12,-6.6,24,5);ctx.restore()}
  if(kind===true){ // eyes in the slit of the hood
   ctx.fillStyle=o.foe?'#ffd9d2':'#fff';ctx.beginPath();ctx.moveTo(1.2,-.6);ctx.quadraticCurveTo(5,-1.4,9,-.4);ctx.lineTo(8.7,2.7);ctx.quadraticCurveTo(5,3.8,1.6,2.2);ctx.closePath();ctx.fill();
-  ctx.fillStyle=o.foe?RED:INK;disc(6,1,1.35);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=1.5;line(1,-1.6,9,o.foe?.6:-.4);ctx.stroke();if(!o.foe)headgear();
+  ctx.fillStyle=o.foe?RED:INK;disc(6,1,1.35);ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=1.5;line(1,-1.6,9,o.foe?.6:-.4);ctx.stroke();if(!o.foe){face_();headgear()}
   if(o.t==='star'){ // a red hood with trailing knots
    ctx.fillStyle=RED;ctx.strokeStyle=INK;ctx.lineWidth=1.6;ctx.beginPath();ctx.moveTo(-10,3);ctx.bezierCurveTo(-11,-17,10,-16,10.4,-3.4);ctx.lineTo(0,-2.6);ctx.lineTo(-1,4);ctx.lineTo(9.4,4.2);ctx.quadraticCurveTo(8,11,2,11.6);ctx.quadraticCurveTo(-8,11,-10,3);ctx.closePath();ctx.fill();ctx.stroke();
    for(const k of[0,1]){ctx.beginPath();ctx.moveTo(-9,0);ctx.quadraticCurveTo(-18,-2+k*7+sin(time*8+k)*3,-25,2+k*8+sin(time*8+k*2)*5);ctx.lineWidth=5;ctx.strokeStyle=INK;ctx.stroke();ctx.lineWidth=2.8;ctx.strokeStyle=RED;ctx.stroke()}
@@ -1023,6 +1045,40 @@ function figure(J,face,kind,o={}){
  }
  ctx.restore();
 }
+// What sets each ninjako apart. Step 0 goes over the torso, step 1 over the sash; the near arm comes after both.
+function outfit({J,q,n,h,z,ux,uy,fx1,fy1,waist,chest,far},step){
+ const k=LOOK.who,at=(a,f,u)=>({x:a.x+(fx1*f+ux*u)*z,y:a.y+(fy1*f+uy*u)*z}),stroke=(c,w)=>{ctx.strokeStyle=c;ctx.lineWidth=w*z;ctx.stroke()};
+ if(k==='kunoichi'&&!step){ // a split tunic that swings with the legs, trimmed in the headband's colour
+  const f=lerpP(q,J[3],.86),b=lerpP(q,J[5],.86),[p,r]=(f.x-b.x)*fx1+(f.y-b.y)*fy1>0?[f,b]:[b,f],a=at(p,5.6,0),c=at(r,-6.4,0),m=at(lerpP(p,r,.5),0,5),l=at(waist,3.6,0),e=at(waist,-3.8,0),lf=at(q,7.4,0),lb=at(q,-7.6,0);
+  ctx.beginPath();ctx.moveTo(l.x,l.y);ctx.quadraticCurveTo(lf.x,lf.y,a.x,a.y);ctx.lineTo(m.x,m.y);ctx.lineTo(c.x,c.y);ctx.quadraticCurveTo(lb.x,lb.y,e.x,e.y);ctx.closePath();ctx.fillStyle=INK;ctx.fill();
+  ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(m.x,m.y);ctx.lineTo(c.x,c.y);stroke(LOOK.band,2)}
+ if(k==='sumo'&&step){ // a big belly over the belt, with the jacket open on top
+  const b=at(waist,4.5,3),a=atan2(uy,ux);ctx.beginPath();ctx.ellipse(b.x,b.y,15.5*z,16.5*z,a,0,TAU);ctx.fillStyle=INK;ctx.fill();
+  ctx.beginPath();for(let i=0;i<=12;i++){const v=mix(-1.15,.75,i/12),c=at(b,cos(v)*11.5,sin(v)*12.5);i?ctx.lineTo(c.x,c.y):ctx.moveTo(c.x,c.y)}stroke('#ffffff66',1.5);
+  ctx.beginPath();for(let i=0;i<=14;i++){const v=mix(-.2,1,i/14),c=at(b,mix(-15,14.5,i/14),-9.5-4.5*sin(PI*i/14));i?ctx.lineTo(c.x,c.y):ctx.moveTo(c.x,c.y)}stroke(LOOK.band2,6);
+  const t=at(chest,9,4),u=at(b,10,7);line(t.x,t.y,u.x,u.y);stroke('#ffffff66',1.3)}
+ if(k==='turtle'&&step){ // a domed shell on the back, a pale plate in front
+  const g=lerpP(q,n,.5),X=(f,u)=>{const p=at(g,f,u);return[p.x,p.y]};
+  ctx.beginPath();ctx.moveTo(...X(5,14));ctx.quadraticCurveTo(...X(12,2),...X(6,-13));ctx.lineTo(...X(2,-13));ctx.lineTo(...X(1,14));ctx.closePath();ctx.fillStyle='#e9d9a6';ctx.fill();stroke(INK,1.6);
+  for(const u of[6,-1,-8]){ctx.beginPath();ctx.moveTo(...X(1.5,u));ctx.lineTo(...X(8,u));stroke(INK,1.2)}
+  ctx.beginPath();ctx.moveTo(...X(0,19));ctx.bezierCurveTo(...X(-15,21),...X(-24,6),...X(-21,-6));ctx.bezierCurveTo(...X(-19,-17),...X(-8,-21),...X(0,-18));ctx.closePath();ctx.fillStyle='#2f9e68';ctx.fill();stroke(INK,2.4);
+  ctx.beginPath();for(const u of[9,-4]){ctx.moveTo(...X(-1,u+3));ctx.lineTo(...X(-8,u));ctx.lineTo(...X(-20,u+(u>0?2:-1)))}ctx.moveTo(...X(-8,9));ctx.lineTo(...X(-11,2.5));ctx.lineTo(...X(-8,-4));ctx.lineTo(...X(-11,-17));ctx.moveTo(...X(-8,9));ctx.lineTo(...X(-11,17));stroke('#14553a',1.7);
+  ctx.beginPath();ctx.moveTo(...X(.5,19));ctx.quadraticCurveTo(...X(3.5,0),...X(.5,-18));stroke(INK,6);ctx.beginPath();ctx.moveTo(...X(.5,18));ctx.quadraticCurveTo(...X(3.5,0),...X(.5,-17));stroke('#f2b71c',3)}
+}
+function face_(){ // drawn in the head's own space, facing right, under any hat or mask
+ const k=LOOK.who;
+ if(k==='kunoichi'){ctx.strokeStyle=INK;ctx.lineWidth=1.7;line(8.4,-.4,11,-1.6);ctx.stroke();                                    // lashes
+  ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(-1,-3);ctx.quadraticCurveTo(-4.5,5,-1.5,13.5);ctx.quadraticCurveTo(2.5,6,2,-2.5);ctx.closePath();ctx.fill()} // a lock of hair by the ear
+ if(k==='kid'){ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(5.6,1.4,3.5,3.1,0,0,TAU);ctx.fill();ctx.fillStyle=INK;disc(6.6,1.5,1.9);ctx.fill();ctx.fillStyle='#fff';disc(7.2,.7,.7);ctx.fill();
+  if(!LOOK.head){ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(-5,-8);ctx.quadraticCurveTo(-7,-14,-12,-15);ctx.quadraticCurveTo(-5,-17,-2,-13);ctx.quadraticCurveTo(-2,-18,2,-20);ctx.quadraticCurveTo(1.500,-15,4,-9);ctx.closePath();ctx.fill()}} // a tuft that won't lie flat
+ if(k==='sumo'&&!LOOK.head){ctx.fillStyle=INK;ctx.beginPath();ctx.ellipse(-2,-13.5,5.6,3.7,-.25,0,TAU);ctx.fill();ctx.strokeStyle=LOOK.band;ctx.lineWidth=2;line(-3.5,-11,1.5,-11.4);ctx.stroke()} // topknot
+ if(k==='turtle'){ctx.fillStyle='#2f9e68';ctx.strokeStyle=INK;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(4,3.6);ctx.quadraticCurveTo(10,2.200,14,5.4);ctx.quadraticCurveTo(13.500,9.6,7,10.4);ctx.quadraticCurveTo(3,9,4,3.6);ctx.closePath();ctx.fill();ctx.stroke();line(7,7.4,13,6.8);ctx.stroke()} // beak
+}
+function drawHair(){if(LOOK.who!=='kunoichi')return;const t=hair,w=u=>4.3*sin(PI*min(1,.22+u*.84))+.5,L=[],R=[];
+ t.forEach((p,i)=>{const a=t[max(0,i-1)],b=t[min(t.length-1,i+1)],d=hypot(b.x-a.x,b.y-a.y)||1,k=w(i/(t.length-1)),x=-(b.y-a.y)/d*k,y=(b.x-a.x)/d*k;L.push([p.x+x,p.y+y]);R.unshift([p.x-x,p.y-y])});
+ ctx.beginPath();[...L,...R].forEach(p=>ctx.lineTo(...p));ctx.closePath();ctx.fillStyle=ctx.strokeStyle=INK;ctx.lineJoin='round';ctx.lineWidth=1.5;ctx.fill();ctx.stroke();
+ ctx.beginPath();for(let i=1;i<t.length-2;i++)ctx.lineTo(t[i].x,t[i].y);ctx.strokeStyle='#ffffff55';ctx.lineWidth=1.1;ctx.stroke();
+ ctx.strokeStyle=LOOK.band2;ctx.lineWidth=3;line(L[0][0],L[0][1],R.at(-1)[0],R.at(-1)[1]);ctx.stroke()}
 function kasa(){ctx.beginPath();ctx.moveTo(-20,-2);ctx.quadraticCurveTo(-6,-9,0,-19);ctx.quadraticCurveTo(7,-9,21,-3);ctx.quadraticCurveTo(0,3,-20,-2);ctx.closePath();ctx.fillStyle='#f0cf86';ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=2.2;ctx.stroke();ctx.lineWidth=1.1;for(const v of[-11,-4,4,12]){line(v*.12,-16,v,-3);ctx.stroke()}}
 function headgear(){ // drawn in the head's own space, facing right
  const go=(f,w=1.8)=>{ctx.closePath();ctx.fillStyle=f;ctx.fill();ctx.strokeStyle=INK;ctx.lineWidth=w;ctx.stroke()},k=LOOK.head;
@@ -1035,7 +1091,7 @@ function headgear(){ // drawn in the head's own space, facing right
   ctx.strokeStyle=INK;ctx.lineWidth=2.4;line(1,-5.5,6,-2.8,11,-5);ctx.stroke();ctx.fillStyle='#ffd84a';ctx.beginPath();ctx.ellipse(6.6,-.4,2.5,1.6,0,0,TAU);ctx.fill();ctx.fillStyle=INK;disc(7.3,-.4,.9);ctx.fill();
   ctx.beginPath();ctx.moveTo(1,5.5);ctx.lineTo(12.5,4.6);ctx.lineTo(11,9);ctx.lineTo(3,9.4);go(INK,1);ctx.fillStyle='#fff';for(const x of[3.6,9.6]){ctx.beginPath();ctx.moveTo(x-1.3,9.2);ctx.lineTo(x,4.4);ctx.lineTo(x+1.3,9);ctx.fill()}}
 }
-function drawCape(J){if(LOOK.body!=='cape')return;const n=lerpP(J[2],J[1],.96),t=tails[0],P0=[],P1=[];t.forEach((p,i)=>{const u=i/(t.length-1),q=t[max(0,i-1)],g=t[min(t.length-1,i+1)],d=hypot(g.x-q.x,g.y-q.y)||1,nx=-(g.y-q.y)/d,ny=(g.x-q.x)/d,s=ny<0?1:-1,x=n.x+(p.x-t[0].x)*.92,y=n.y+(p.y-t[0].y)*.8+u*22,w=5+20*u;P0.push([x+nx*s*w*.35,y+ny*s*w*.35]);P1.push([x-nx*s*w,y-ny*s*w])});
+function drawCape(J){if(LOOK.body!=='cape')return;const n=lerpP(J[2],J[1],.96),z=who().z,t=tails[0],P0=[],P1=[];t.forEach((p,i)=>{const u=i/(t.length-1),q=t[max(0,i-1)],g=t[min(t.length-1,i+1)],d=hypot(g.x-q.x,g.y-q.y)||1,nx=-(g.y-q.y)/d,ny=(g.x-q.x)/d,s=ny<0?1:-1,x=n.x+(p.x-t[0].x)*.92*z,y=n.y+((p.y-t[0].y)*.8+u*22)*z,w=(5+20*u)*z;P0.push([x+nx*s*w*.35,y+ny*s*w*.35]);P1.push([x-nx*s*w,y-ny*s*w])});
  ctx.beginPath();ctx.moveTo(...P0[0]);for(const p of P0)ctx.lineTo(...p);const e0=P0.at(-1),e1=P1.at(-1);for(let i=1;i<=4;i++){const a=i/4;ctx.lineTo(mix(e0[0],e1[0],a-.12)+7,mix(e0[1],e1[1],a-.12));ctx.lineTo(mix(e0[0],e1[0],a),mix(e0[1],e1[1],a))}for(const p of P1.reverse())ctx.lineTo(...p);ctx.closePath();ctx.lineJoin='round';ctx.fillStyle='#2a1b4d';ctx.fill();ctx.strokeStyle='#7a4fd0';ctx.lineWidth=1.8;ctx.stroke()}
 const foeLook=(o,tip)=>({tip,foe:1,big:o.big,t:o.t,z:o.z||1,far:o.t==='shade'?'#3d2a66':o.t==='star'?'#4a2328':'#3a3036',sash:o.t==='star'?'#f2b71c':o.t==='brute'?RED:o.t==='shade'?'#8b6bd6':'#8b8b8b'});
 function drawFoe(o){if(!o.J)return;
@@ -1061,7 +1117,7 @@ function drawPrompt(){ // the letters to press, with the time left as a ring on 
 function drawTails(){tails.forEach((t,j)=>{const w=i=>(3.6-j*.6)*(1-.45*i/t.length),n=i=>{const a=t[max(0,i-1)],b=t[min(t.length-1,i+1)],d=hypot(b.x-a.x,b.y-a.y)||1;return[-(b.y-a.y)/d*w(i),(b.x-a.x)/d*w(i)]};
  const side=s=>t.map((p,i)=>{const[a,b]=n(i);return[p.x+a*s,p.y+b*s]}),A=side(1),B=side(-1).reverse(),run=q=>{for(let i=1;i<q.length-1;i++)ctx.quadraticCurveTo(q[i][0],q[i][1],(q[i][0]+q[i+1][0])/2,(q[i][1]+q[i+1][1])/2);ctx.lineTo(...q.at(-1))};
  ctx.beginPath();ctx.moveTo(...A[0]);run(A);ctx.lineTo(...B[0]);run(B);ctx.closePath();ctx.fillStyle=j?LOOK.band2:LOOK.band;ctx.fill();if(LOOK.band==='#ffffff'){ctx.strokeStyle=INK;ctx.lineWidth=1.6;ctx.stroke()}});
- const k=knot();ctx.fillStyle=LOOK.band;disc(k.x,k.y,3.6);ctx.fill()}
+ const k=knot();ctx.fillStyle=LOOK.band;disc(k.x,k.y,3.6);ctx.fill();drawHair()}
 function demon(x0){ // the ink demon: a black wave with eyes that chases you
  if(bot||ink<x0-120)return;const gy=ground(ink),h=330,e=i=>ink+sin(time*4+i*1.7)*9+sin(time*2.3+i*.9)*6;
  ctx.fillStyle=INK;ctx.beginPath();ctx.moveTo(x0-60,cam.y+VH);ctx.lineTo(x0-60,gy-h-60);ctx.quadraticCurveTo(ink-150,gy-h-50+sin(time*3)*8,e(0)-60,gy-h);
@@ -1081,7 +1137,7 @@ function render(dt){
  const fx0=P.dead?P.J[2].x:P.x;cam.lead+=(P.dir*VW*.09-cam.lead)*min(1,dt*2.2);cam.x=P.dead?mix(cam.x,fx0+cam.lead,min(1,dt*3)):P.x+cam.lead;
  if(boss&&!(duel&&duel.dash)){const m=duel?(P.x+boss.x+70)/2:clamp(P.x+150,boss.x-330,boss.x-(VW>1000?300:230));cam.mid=cam.f<.05?m:mix(cam.mid,m,1-exp(-dt*5))}else if(duel)cam.mid=duel.dash?mix(cam.mid,P.x-30,1-exp(-dt*7)):(P.x+duel.o.x+15)/2;if(cam.f>.002&&!P.dead)cam.x=mix(cam.x,cam.mid,cam.f);
  cam.y+=(ground(P.x)-P.y*.12-max(0,P.y-170)*.62-cam.y)*min(1,dt*9);
- const inShop=mode==='shop',px=VW*mix(inShop?(W<H?.5:.27):W<H?.42:.4,.5,cam.f),gy=mix(VH*(inShop?(W<H?.33:.72):W<H?.62:.74),VH*(W<H?.46:.55)+(fin?45:78),cam.f);
+ const inShop=mode==='shop',px=VW*mix(inShop?(W<H?.5:.27):W<H?.42:.4,.5,cam.f),gy=mix(VH*(inShop?(W<H?.33:.72):W<H?mode==='menu'?.84:.62:.74),VH*(W<H?.46:.55)+(fin?45:78),cam.f);
  fx.shake=max(0,fx.shake-dt*3);const q=fx.shake*fx.shake*12;
  ctx.setTransform(DPR*S,0,0,DPR*S,0,0);ctx.lineCap='round';colors();dress();
  if(abs(cam.t)>.001){ctx.translate(VW/2,VH/2);ctx.rotate(cam.t);const o=1+abs(cam.t)*2.2;ctx.scale(o,o);ctx.translate(-VW/2,-VH/2)}
@@ -1205,9 +1261,9 @@ function say(kind,sure){
  if(!sure&&!big&&(now<voxTill+.9||Math.random()>CHANCE[kind])||now<voxTill&&!big)return;
  const own=TAKES[kind],n=(own.length||CRY[kind].length);let i=floor(rnd(n));if(n>1&&kind+i===voxLast)i=(i+1)%n;voxLast=kind+i;
  const b=takeCache[kind+i];
- if(b){const q=ac.createBufferSource(),g=ac.createGain();q.buffer=b;q.playbackRate.value=.97+rnd(.06);g.gain.value=TAKE_GAIN[kind];q.connect(g);g.connect(out);q.start();voxTill=now+b.duration/q.playbackRate.value;return}
+ if(b){const q=ac.createBufferSource(),g=ac.createGain();q.buffer=b;q.playbackRate.value=(.97+rnd(.06))*who().pitch;g.gain.value=TAKE_GAIN[kind];q.connect(g);g.connect(out);q.start();voxTill=now+b.duration/q.playbackRate.value;return}
  if(own.length)i%=CRY[kind].length;          // a recording that isn't ready or can't be decoded: the made-up voice steps in
- voxTill=now+cry(ac,out,CRY[kind][i],now+.01,.94+rnd(.14))}
+ voxTill=now+cry(ac,out,CRY[kind][i],now+.01,(.94+rnd(.14))*who().pitch)}
 function cry(ac,out,parts,t0,tune){ // returns its length in seconds
  let t=t0;const end=t0+parts.reduce((a,p)=>a+p[2],0)+.09,mk=(type,v)=>{const f=ac.createBiquadFilter();f.type=type;f.Q.value=v;return f};
  const src=ac.createOscillator(),sub=ac.createOscillator(),nz=ac.createBufferSource(),v=ac.createGain(),h=ac.createGain(),mix_=ac.createGain(),sum=ac.createGain(),F=[7,9,10].map(q=>mk('bandpass',q)),rough=ac.createOscillator(),rg=ac.createGain(),drive=ac.createWaveShaper();
@@ -1235,23 +1291,24 @@ const PITCH='Ninjako: run, flip and outrun the ink demon. A stick ninja game by 
 const ICON={guard:'<path d="M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z"/>',rice:'<path d="M12 4c2 0 9 11 9 14s-2 2-9 2-9 1-9-2S10 4 12 4zM9 15h6v5H9z"/>',clone:'<circle cx="9" cy="7" r="3"/><path d="M9 10v6l-4 5M9 16l4 5M4 13l5-2 4 2"/><path stroke-dasharray="2 3" d="M17 4a3 3 0 0 1 0 6v6l4 5"/>'};
 function thumb(cv,t){ // draws the ninja wearing one thing
  const c=cv.getContext('2d'),q=176;cv.width=cv.height=q;ctx=c;const old=[tails,P.J,P.face,trying];trying=null;Object.assign(LOOK,PLAIN,t.look());
- const k=skel(POSES[t.slot==='blade'?'A':'guard'],0,0,0,1),head=t.slot==='band'||t.slot==='head';P.J=k.J;P.face=1;const n=knot();tails=[0,1].map(j=>Array.from({length:11-j*2},(_,i)=>({x:n.x-i*5.6,y:n.y+sin(i*.75+j)*5+i*j*1.1})));
- const z=head?3.1:t.slot==='blade'?1.36:1.75;c.setTransform(z,0,0,z,q/2-z*(head?k.J[0].x-(t.slot==='band'?17:0):t.slot==='body'?-14:6),q/2-z*(head?k.J[0].y-(t.slot==='head'?5:0):t.slot==='blade'?-64:-44));
+ const full=t.slot==='who',k=skel(POSES[t.slot==='blade'?'A':'guard'],0,0,0,1,1,0,who().z),head=t.slot==='band'||t.slot==='head';P.J=k.J;P.face=1;const n=knot(),oldHair=hair;hair=hairAt((i,a)=>({x:a.x-i*3.4,y:a.y+i*3.6+sin(i*.8)*2}));tails=[0,1].map(j=>Array.from({length:11-j*2},(_,i)=>({x:n.x-i*5.6,y:n.y+sin(i*.75+j)*5+i*j*1.1})));
+ const z=head?3.1:t.slot==='blade'?1.36:full?1.62:1.75;c.setTransform(z,0,0,z,q/2-z*(head?k.J[0].x-(t.slot==='band'?17:0):t.slot==='body'?-14:6),q/2-z*(head?k.J[0].y-(t.slot==='head'?5:0):t.slot==='blade'?-64:-44));
  if(t.slot==='trail')for(let i=0;i<26;i++){const u=hash(i),x=-60+u*62,y=-70+hash(i+9)*66;c.fillStyle=t.id==='inktrail'?INK:t.id==='petals'?['#ff8fb3','#ffc4d6'][i%2]:['#ff3b1f','#ff9d1f','#ffd84a'][i%3];c.globalAlpha=.35+.6*u;c.beginPath();c.ellipse(x,y,t.id==='petals'?5:3+6*u,t.id==='petals'?2.8:3+6*u,i,0,TAU);c.fill()}
  c.globalAlpha=1;drawCape(k.J);drawTails();figure(k.J,1,true,{tip:t.slot==='blade'?k.tip:null});
- ctx=main;[tails,P.J,P.face,trying]=old;dress()}
+ hair=oldHair;ctx=main;[tails,P.J,P.face,trying]=old;dress()}
 let shopFrom='menu';
 function shelf(){
  $('shop').classList.toggle('peek',!!trying);     // on phones the shop fills the screen, and makes room while you try something on
  $('bagpts').textContent=bag.pts.toLocaleString()+' points';
  const onSale=PREMIUM.some(t=>SALE[t.id])||SALE.bundle,card=t=>{
-  const own=owns(t.id),on=t.slot==='perk'?own&&!bag.off.includes(t.id):own&&bag.eq[t.slot]===t.id;let b;
-  if(own)b=`<button data-do="wear">${t.slot==='perk'?(on?'Turn off':'Turn on'):t.slot==='power'?(on?'Put away':'Equip'):on?'Take off':'Wear'}</button>`;
+  const own=owns(t.id),on=t.slot==='perk'?own&&!bag.off.includes(t.id):own&&(bag.eq[t.slot]||t.slot==='who'&&'ninjako')===t.id;let b;
+  if(own)b=t.slot==='who'?`<button data-do="wear"${on?' disabled':''}>${on?'Playing':'Play as'}</button>`:`<button data-do="wear">${t.slot==='perk'?(on?'Turn off':'Turn on'):t.slot==='power'?(on?'Put away':'Equip'):on?'Take off':'Wear'}</button>`;
   else if(t.pts)b=bag.pts>=t.pts?`<button class="buy" data-do="buy">${t.pts.toLocaleString()} points</button>`:`<button disabled>${t.pts.toLocaleString()} points</button>`;
   else b=SALE[t.id]?`<a class="buy" target="_blank" rel="noopener" href="${SALE[t.id]}">$${t.usd} on Ko-fi</a>`:SALE.bundle?`<a target="_blank" rel="noopener" href="${SALE.bundle}">In the $${BUNDLE_USD} bundle</a>`:`<button disabled>$${t.usd}, coming soon</button>`;
   return`<div class="it${on?' on':''}${trying===t?' try':''}" data-id="${t.id}">${t.slot==='perk'?`<svg viewBox="0 0 24 24" width="88" height="88" style="padding:18px" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICON[t.id]}</svg>`:'<canvas></canvas>'}<b>${t.n}</b>${t.d?`<small>${t.d}</small>`:''}${b}</div>`};
  const top=$('shelf').scrollTop;
- $('shelf').innerHTML=`${SALE.bundle&&!SHOP.every(t=>owns(t.id))?`<div id="deal"><a class="go" target="_blank" rel="noopener" href="${SALE.bundle}">Unlock everything for $${BUNDLE_USD}</a><small>All 7 powers, all 10 premium looks and all 10 point items. Opens Ko-fi. You get a PDF with your code, then enter it at the bottom of this shop.</small></div>`:''}
+ $('shelf').innerHTML=`${SALE.bundle&&!SHOP.every(t=>owns(t.id))?`<div id="deal"><a class="go" target="_blank" rel="noopener" href="${SALE.bundle}">Unlock everything for $${BUNDLE_USD}</a><small>3 extra ninjakos, all 7 powers, all 10 premium looks and all 10 point items. Opens Ko-fi. You get a PDF with your code, then enter it at the bottom of this shop.</small></div>`:''}
+ <h3>Ninjakos</h3><p>Pick who you play as. They all run, jump and fight the same.</p><div class="grid">${CAST.map(card).join('')}</div>
  <h3>Super powers</h3><p>Fill the meter as you run, then ${touch?'tap the round power button':'press F'}. Everything you score is yours to spend. Tap one to see it.</p><div class="grid">${POWERS.map(card).join('')}</div>
  <h3>Looks and perks</h3><p>Tap a look to try it on.</p><div class="grid">${SHOP.filter(t=>t.pts&&t.slot!=='power').map(card).join('')}</div>
  <h3>Premium looks</h3><p>These only change how you look.${SALE.bundle?'':` All 10 together will be $${BUNDLE_USD}.`}</p><div class="grid">${PREMIUM.map(card).join('')}</div>`
@@ -1260,18 +1317,26 @@ function shelf(){
  $('shelf').scrollTop=top;
  $('redeem')?.addEventListener('submit',e=>{e.preventDefault();redeem($('code').value)});
 }
-const PREMIUM=SHOP.filter(t=>t.usd);
+const PREMIUM=SHOP.filter(t=>t.usd),CAST=SHOP.filter(t=>t.slot==='who');
+// The row of ninjakos on the start screen. A locked one opens the shop and tries it on.
+function showCast(){const now=owns(bag.eq.who)?bag.eq.who:'ninjako';
+ $('cast').innerHTML=CAST.map(t=>`<button data-id="${t.id}" aria-pressed="${t.id===now}"${owns(t.id)?'':` class="locked" aria-label="${t.n}, locked. See it in the shop."`}><canvas></canvas><span>${t.n}</span></button>`).join('');
+ for(const b of $('cast').children)thumb(b.firstChild,CAST.find(t=>t.id===b.dataset.id))}
+$('cast').addEventListener('click',e=>{const id=e.target.closest('button')?.dataset.id,t=CAST.find(t=>t.id===id);if(!t)return;audio();
+ if(!owns(id))return openShop(t);bag.eq.who=id;keep();showCast();$('cast').querySelector(`[data-id=${id}]`).focus({preventScroll:true})});
 async function redeem(text){
  const code=text.toUpperCase().replace(/[^A-Z0-9]/g,'');let hit='';
  try{const d=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ninjako:'+code)),h=[...new Uint8Array(d)].map(b=>b.toString(16).padStart(2,'0')).join('');hit=Object.keys(HASH).find(k=>HASH[k]===h)||''}catch{$('cmsg').textContent='This browser can\'t check codes. Try a current version of Chrome, Safari or Firefox.';return}
  if(!hit){$('cmsg').textContent='That code doesn\'t match. Check it against the PDF from Ko-fi.';return}
- const got=hit==='bundle'?SHOP.map(t=>t.id):[hit];if(hit==='bundle')unlockAll();for(const id of got)if(!owns(id))bag.own.push(id);
- const t=SHOP.find(t=>t.id===got[0]);if(hit!=='bundle')bag.eq[t.slot]=t.id;keep();shelf();$('cmsg').textContent=hit==='bundle'?'Everything in the shop is yours. Thank you!':t.n+' unlocked. Thank you!'}
-function openShop(){shopFrom=mode;reset(true);mode='shop';trying=null;for(const i of['menu','over'])$(i).hidden=true;$('hud').classList.add('off');$('shop').hidden=false;$('tools').hidden=true;shelf();$('shelf').scrollTop=0}
-function closeShop(){trying=null;$('shop').classList.remove('peek');$('shop').hidden=true;$('tools').hidden=false;mode=shopFrom;$(shopFrom).hidden=false;overAt=performance.now()}
+ const all=hit==='bundle'||hit==='owner',got=all?[]:[hit];if(all)unlockAll();for(const id of got)if(!owns(id))bag.own.push(id);
+ const t=SHOP.find(t=>t.id===hit);if(t)bag.eq[t.slot]=t.id;keep();showCast();shelf();$('cmsg').textContent=hit==='owner'?'Welcome back, Dell. Everything is yours.':all?'Everything in the shop is yours. Thank you!':t.n+' unlocked. Thank you!'}
+// A private link, ninjako.online/#code=XXXX, opens the shop and enters the code. The part after # never leaves the browser.
+function codeLink(){const m=/^#code=([\w-]+)$/.exec(location.hash);if(!m)return;history.replaceState(null,'',location.pathname+location.search);if(mode!=='menu')return;openShop();$('shelf').scrollTop=1e6;redeem(m[1])}
+function openShop(t){shopFrom=mode;reset(true);mode='shop';trying=t?.slot?t:null;for(const i of['menu','over'])$(i).hidden=true;$('hud').classList.add('off');$('shop').hidden=false;$('tools').hidden=true;shelf();$('shelf').scrollTop=0;if(trying)document.querySelector('.it.try').scrollIntoView({block:'center'})}
+function closeShop(){trying=null;$('shop').classList.remove('peek');$('shop').hidden=true;$('tools').hidden=false;showCast();mode=shopFrom;$(shopFrom).hidden=false;overAt=performance.now()}
 $('shelf').addEventListener('click',e=>{const el=e.target.closest('.it');if(!el||e.target.closest('a'))return;const t=SHOP.find(t=>t.id===el.dataset.id),act=e.target.closest('button:not(:disabled)')?.dataset.do;audio();
  if(act==='buy'&&bag.pts>=t.pts&&!owns(t.id)){bag.pts-=t.pts;bag.own.push(t.id);if(t.slot!=='perk')bag.eq[t.slot]=t.id;trying=null;keep()}
- else if(act==='wear'){if(t.slot==='perk')bag.off=bag.off.includes(t.id)?bag.off.filter(i=>i!==t.id):[...bag.off,t.id];else bag.eq[t.slot]=bag.eq[t.slot]===t.id?'':t.id;trying=null;keep()}
+ else if(act==='wear'){if(t.slot==='perk')bag.off=bag.off.includes(t.id)?bag.off.filter(i=>i!==t.id):[...bag.off,t.id];else bag.eq[t.slot]=bag.eq[t.slot]===t.id&&t.slot!=='who'?'':t.id;trying=null;keep()}
  else if(t.slot!=='perk'){trying=trying===t?null:t;if(trying)trying.w=.1;if(t.slot==='blade')strike('A')}
  shelf()});
 setInterval(()=>{if(mode==='shop'&&LOOK.blade!=='#ffffff')strike('ASD'[floor(rnd(3))])},1300);
@@ -1411,7 +1476,7 @@ const keys={left:0,right:0};                      // each holds the time it was 
 const steer=()=>{if(P&&!bot&&!duel)P.go=keys.right>keys.left?1:keys.left?-1:0};
 const pads=on=>{for(const i of['padL','padR','padS','padU','padK'])$(i).classList.toggle('live',on);$('padF').classList.toggle('live',on&&!!power());showPower();for(const b of document.querySelectorAll('.pad b'))b.classList.remove('on')};
 function pause(on){if(on&&mode==='play'&&!P.dead){mode='pause';$('paused').hidden=false;$('pause').hidden=true;pads(false)}else if(!on&&mode==='pause'){audio();mode='play';$('paused').hidden=$('ask').hidden=true;$('pause').hidden=false;duck(false);keys.left=keys.right=0;steer();pads(true)}}
-$('start').onclick=()=>play();$('fresh').onclick=()=>{if(drill){const n=drill.lives<1||drill.cp.level<2&&!drill.cp.score;leaveDrill();play(n?0:cp.level)}else if(daily){const n=mainRun.lives<1||mainRun.cp.level<2&&!mainRun.cp.score;leaveDaily();play(n?0:cp.level)}else play()};$('again').onclick=retry;for(const b of document.querySelectorAll('.daily'))b.onclick=playDaily;showStreak();$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=openShop;$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
+$('start').onclick=()=>play();$('fresh').onclick=()=>{if(drill){const n=drill.lives<1||drill.cp.level<2&&!drill.cp.score;leaveDrill();play(n?0:cp.level)}else if(daily){const n=mainRun.lives<1||mainRun.cp.level<2&&!mainRun.cp.score;leaveDaily();play(n?0:cp.level)}else play()};$('again').onclick=retry;for(const b of document.querySelectorAll('.daily'))b.onclick=playDaily;showStreak();$('an').onclick=()=>pause(false);for(const b of document.querySelectorAll('.shop'))b.onclick=()=>openShop();$('shopx').onclick=closeShop;$('resume').onclick=()=>pause(false);$('pause').onclick=()=>pause(true);
 function setMute(m){muted=m;store.set('mute',m?'1':'0');$('wave').style.display=m?'none':'';$('mute').setAttribute('aria-pressed',m);$('mute').setAttribute('aria-label',m?'Turn sound on':'Turn sound off');if(out)out.gain.value=m?0:.5}
 function setVox(v){vox=v;store.set('vox',v?'1':'0');$('shouts').textContent=v?'Ninja shouts: on':'Ninja shouts: off';$('shouts').setAttribute('aria-pressed',v)}
 setVox(vox);$('shouts').onclick=()=>setVox(!vox);
@@ -1475,5 +1540,5 @@ function frame(t){
 }
 function rescue(){ // the same error frame after frame: clear the fight and start it again, no life lost
  try{duel=null;boss=null;pw=null;booms=[];slashes=[];husks=[];parts=[];document.documentElement.classList.remove('duel','fin','dodge');if(mode==='play'){play(cp.level);pop('Let\'s try that again',P.x,ground(P.x)-200,26,2)}}catch(e){console.error(e)}}
-addEventListener('resize',size);size();reset(true);requestAnimationFrame(frame);
+addEventListener('resize',size);size();reset(true);showCast();codeLink();addEventListener('hashchange',codeLink);requestAnimationFrame(frame);
 </script></body></html>
